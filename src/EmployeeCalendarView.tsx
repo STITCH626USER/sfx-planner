@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import type { PlanningRecord } from './lib/parsePdf';
-import { isTrainingScene, getSceneColor, cleanSceneName, timesMatch, getRoleBadgeStyle, cleanRoleLabel } from './lib/utils';
+import { isTrainingScene, getSceneColor, cleanSceneName, formatDisplaySceneName, timesMatch, getRoleBadgeStyle, cleanRoleLabel } from './lib/utils';
 
 const DAY_COLS = [
   { key: 'dim', label: 'DIM', full: 'Dimanche' },
@@ -241,6 +241,7 @@ export function EmployeeCalendarView({
                         uniqueScenes.map(scene => {
                           const isFO = isTrainingScene(scene);
                           const clean = cleanSceneName(scene);
+                          const display = formatDisplaySceneName(scene);
                           const color = getSceneColor(clean);
 
                           return (
@@ -252,10 +253,10 @@ export function EmployeeCalendarView({
                                 '--scene-bg': color.bg,
                                 '--scene-text': color.text,
                               } as React.CSSProperties}
-                              title={isFO ? `Formation (${clean})` : clean}
+                              title={isFO ? `Formation (${display})` : display}
                             >
                               <span className="cal-scene-name">
-                                {isFO ? `🎓 ${clean}` : clean}
+                                {isFO ? `🎓 ${display}` : display}
                               </span>
                             </div>
                           );
@@ -334,6 +335,7 @@ export function EmployeeCalendarView({
                     {popover.records.map((r, idx) => {
                       const isFO = isTrainingScene(r.scene);
                       const clean = cleanSceneName(r.scene);
+                      const display = formatDisplaySceneName(r.scene);
                       const color = getSceneColor(clean);
                       const roleStyle = r.role ? getRoleBadgeStyle(r.role) : null;
 
@@ -371,7 +373,7 @@ export function EmployeeCalendarView({
                                 aria-hidden="true"
                               />
                               <span className="cal-popover-slot-name">
-                                {isFO ? `🎓 ${clean}` : clean}
+                                {isFO ? `🎓 ${display}` : display}
                               </span>
                             </div>
                             <span className="time-pill">{r.time}</span>

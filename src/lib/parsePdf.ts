@@ -66,6 +66,11 @@ const ROLE_KEYWORDS = [
   'senior',
   'pupitreur sfx',
   'pupitreur',
+  'chefdetir',
+  'chef de tir',
+  'drstrange',
+  'main street',
+  'cavalcade',
   'conducteur ng25',
   'conducteur',
   'tech sfx ponton',
@@ -76,6 +81,7 @@ const ROLE_KEYWORDS = [
 ];
 
 const HR_CODES = new Set(['SM', 'SC', 'SH', 'HS', 'HF', 'HR', 'FO']);
+const SHIFT_CODE_RE = /^\d+[A-Z]$/i;
 
 const TIME_RE = /(\d{1,2}[:h]\d{2}\s*-\s*\d{1,2}[:h]\d{2})/i;
 const PURE_OFF_RE = /^(Repos|CX|C4|XJ|CT)\s*$/i;
@@ -98,6 +104,13 @@ interface TokenT {
   y: number; // bigger = lower on page (we flip pdfjs y)
   width: number;
   height: number;
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  const dt = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10) + days));
+  return dt.toISOString().slice(0, 10);
 }
 
 const approxEq = (a: number, b: number, tol = 3) => Math.abs(a - b) <= tol;
@@ -141,20 +154,33 @@ function parsePage(items: any[], sourceFile: string, ctx: { lastWeekLabel: strin
   const nomColStart = 30;
   const nomColEnd = idHeader.x - 5;
 
-  // --- Week year from "Du: DD-MM-YYYY"
-  let year = '';
+  // --- Week start/end dates from "Du: DD-MM-YYYY Au: DD-MM-YYYY" (including split tokens)
+  let startYear = '';
+  let startMonth = 0;
+  let endYear = '';
   let weekStartIso = '';
   let weekEndIso = '';
   for (const t of tokens) {
     const m = t.text.match(/Du:\s*(\d{2})-(\d{2})-(\d{4})\s*Au:\s*(\d{2})-(\d{2})-(\d{4})/i);
     if (m) {
-      year = m[3];
+      startYear = m[3];
+      startMonth = parseInt(m[2], 10);
+      endYear = m[6];
       weekStartIso = `${m[3]}-${m[2]}-${m[1]}`;
       weekEndIso = `${m[6]}-${m[5]}-${m[4]}`;
       break;
     }
-    const m2 = t.text.match(/Du:\s*(\d{2})-(\d{2})-(\d{4})/i);
-    if (m2) { year = m2[3]; weekStartIso = `${m2[3]}-${m2[2]}-${m2[1]}`; }
+    const mStart = t.text.match(/Du:\s*(\d{2})-(\d{2})-(\d{4})/i);
+    if (mStart && !weekStartIso) {
+      startYear = mStart[3];
+      startMonth = parseInt(mStart[2], 10);
+      weekStartIso = `${mStart[3]}-${mStart[2]}-${mStart[1]}`;
+    }
+    const mEnd = t.text.match(/Au:\s*(\d{2})-(\d{2})-(\d{4})/i);
+    if (mEnd && !weekEndIso) {
+      endYear = mEnd[3];
+      weekEndIso = `${mEnd[3]}-${mEnd[2]}-${mEnd[1]}`;
+    }
   }
 
   // Week number from "Semaine:202621" → week 21
@@ -170,19 +196,28 @@ function parsePage(items: any[], sourceFile: string, ctx: { lastWeekLabel: strin
     }
   }
 
-  // --- Day ISO dates from "DD-MM" tokens on header row
-  const dayISODates: (string | null)[] = dayTokens.map((dt) => {
-    if (!dt) return null;
-    const candidates = tokens.filter(t =>
-      /^\d{2}[-/]\d{2}$/.test(t.text) &&
-      Math.abs(t.y - dt.y) < 6 &&
-      t.x > dt.x - 5 && t.x < dt.x + 80,
-    );
-    candidates.sort((a, b) => a.x - b.x);
-    if (!candidates.length) return null;
-    const m = candidates[0].text.match(/^(\d{2})[-/](\d{2})$/);
-    if (!m) return null;
-    return `${year || 'YYYY'}-${m[2]}-${m[1]}`;
+  // --- Day ISO dates from "DD-MM" tokens on header row (handling year rollover Dec -> Jan)
+  const dayISODates: (string | null)[] = dayTokens.map((dt, dIdx) => {
+    if (dt) {
+      const candidates = tokens.filter(t =>
+        /^\d{2}[-/]\d{2}$/.test(t.text) &&
+        Math.abs(t.y - dt.y) < 6 &&
+        t.x > dt.x - 5 && t.x < dt.x + 80,
+      );
+      candidates.sort((a, b) => a.x - b.x);
+      if (candidates.length) {
+        const m = candidates[0].text.match(/^(\d{2})[-/](\d{2})$/);
+        if (m) {
+          const monthNum = parseInt(m[2], 10);
+          let resolvedYear = startYear || endYear || 'YYYY';
+          if (endYear && startYear && endYear !== startYear && startMonth > 0 && monthNum < startMonth) {
+            resolvedYear = endYear;
+          }
+          return `${resolvedYear}-${m[2]}-${m[1]}`;
+        }
+      }
+    }
+    return weekStartIso ? addDaysIso(weekStartIso, dIdx) : null;
   });
 
   // --- Employee rows: tokens in Nom column with surname,given pattern
@@ -219,11 +254,19 @@ function parsePage(items: any[], sourceFile: string, ctx: { lastWeekLabel: strin
 
   if (!employees.length) return [];
 
+  // Locate page footer Y-coordinate so footer text never bleeds into the bottom employee's cells
+  let footerY: number | null = null;
+  for (const t of tokens) {
+    if (t.y > headerY + 20 && /^(Horaires de badgeage|Exécuté le|Page\s+\d+)/i.test(t.text.trim())) {
+      if (footerY === null || t.y < footerY) footerY = t.y;
+    }
+  }
+
   // Compute y range for each employee
   const empRanges = employees.map((e, i) => ({
     name: e.name,
     yStart: e.y - 2,
-    yEnd: i + 1 < employees.length ? employees[i + 1].y - 2 : Infinity,
+    yEnd: i + 1 < employees.length ? employees[i + 1].y - 2 : (footerY !== null ? footerY - 4 : Infinity),
   }));
 
   const records: PlanningRecord[] = [];
@@ -295,7 +338,7 @@ function extractSceneAndRole(lines: string[]): { scene: string; role?: string } 
   for (let i = 0; i < lines.length; i++) {
     if (i === sceneLineIdx) continue;
     const trimmed = lines[i].trim();
-    if (!trimmed || TIME_RE.test(trimmed) || HR_CODES.has(trimmed.toUpperCase())) continue;
+    if (!trimmed || TIME_RE.test(trimmed) || HR_CODES.has(trimmed.toUpperCase()) || SHIFT_CODE_RE.test(trimmed)) continue;
     
     // Check if it's a known role or candidate
     const cleaned = cleanRole(trimmed);
@@ -309,7 +352,7 @@ function extractSceneAndRole(lines: string[]): { scene: string; role?: string } 
   if (!scene) {
     const nonRole = lines.filter(l => {
       const t = l.trim();
-      if (!t || TIME_RE.test(t) || HR_CODES.has(t.toUpperCase())) return false;
+      if (!t || TIME_RE.test(t) || HR_CODES.has(t.toUpperCase()) || SHIFT_CODE_RE.test(t)) return false;
       if (ROLE_KEYWORDS.includes(t.toLowerCase())) return false;
       return true;
     });
@@ -318,7 +361,7 @@ function extractSceneAndRole(lines: string[]): { scene: string; role?: string } 
     } else {
       for (const l of lines) {
         const t = l.trim();
-        if (!t || TIME_RE.test(t) || HR_CODES.has(t.toUpperCase())) continue;
+        if (!t || TIME_RE.test(t) || HR_CODES.has(t.toUpperCase()) || SHIFT_CODE_RE.test(t)) continue;
         scene = t;
         break;
       }
@@ -376,9 +419,16 @@ function parseCell(tokens: TokenT[]): Array<{ time: string; shiftTime?: string; 
   // Determine segment slices
   let segmentStarts = timeEntries;
   let isMultiShiftHeader = false;
-  if (timeEntries.length >= 2 && timeEntries[1].lineIndex === timeEntries[0].lineIndex + 1) {
-    segmentStarts = timeEntries.slice(1);
-    isMultiShiftHeader = true;
+  if (timeEntries.length >= 2) {
+    const between = lineTexts.slice(timeEntries[0].lineIndex + 1, timeEntries[1].lineIndex);
+    const onlyCodesBetween = between.every(line => {
+      const t = line.trim();
+      return !t || HR_CODES.has(t.toUpperCase()) || SHIFT_CODE_RE.test(t);
+    });
+    if (onlyCodesBetween) {
+      segmentStarts = timeEntries.slice(1);
+      isMultiShiftHeader = true;
+    }
   }
 
   const results: Array<{ time: string; shiftTime?: string; scene: string; role?: string }> = [];

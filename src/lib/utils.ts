@@ -121,6 +121,7 @@ export function formatDisplaySceneName(sceneRaw: string): string {
   if (lower.includes('halloween')) return 'Halloween';
   if (lower.includes('castle')) return 'Castle';
   if (lower.includes('videopolis')) return 'Videopolis';
+  if (lower.includes('new year') || lower.includes('newyear')) return 'New Year Eve';
   return clean.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/Ops$/i, '').trim() || clean;
 }
 
@@ -308,6 +309,7 @@ export function getSceneColor(scene: string): SceneColor {
     halloween:    { rgbAccent: [162, 28, 175],  rgbBg: [250, 235, 252], rgbText: [98, 16, 107] },   // Plum Fuchsia
     regie:        { rgbAccent: [109, 40, 217],  rgbBg: [241, 234, 254], rgbText: [67, 20, 138] },   // Purple Indigo
     star:         { rgbAccent: [2, 132, 199],   rgbBg: [230, 244, 254], rgbText: [7, 89, 133] },    // Cerulean
+    newyear:      { rgbAccent: [234, 179, 8],   rgbBg: [254, 252, 232], rgbText: [113, 63, 18] },   // Festive Gold
   };
 
   let chosen: PaletteEntry | null = null;
@@ -325,6 +327,7 @@ export function getSceneColor(scene: string): SceneColor {
   else if (lower.includes('videopolis')) chosen = CB_PALETTES.videopolis;
   else if (lower.includes('halloween')) chosen = CB_PALETTES.halloween;
   else if (lower.includes('regie')) chosen = CB_PALETTES.regie;
+  else if (lower.includes('new year') || lower.includes('newyear')) chosen = CB_PALETTES.newyear;
   else if (lower.includes('star') || lower.includes('tour')) chosen = CB_PALETTES.star;
 
   if (!chosen) {
@@ -355,8 +358,12 @@ export function cleanRoleLabel(role: string): string {
   if (!role) return '';
   const r = role.trim();
   if (r.toLowerCase() === 'tech sfx') return 'Tech';
+  if (/^chef\s*de\s*tir/i.test(r)) return 'Chef de Tir';
+  if (/^pupitreur(\s+sfx)?\b/i.test(r)) return 'Pupitreur';
+  if (/^r[eé]gie\s*sfx?$/i.test(r)) return 'Régie SFX';
   if (/^tech\s+sfx\s+/i.test(r)) {
-    return r.replace(/^tech\s+sfx\s+/i, '').trim();
+    const suffix = r.replace(/^tech\s+sfx\s+/i, '').trim();
+    return suffix.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
   }
   if (/^tech\s+(secu|ponton|bassin)/i.test(r)) {
     return r.replace(/^tech\s+/i, '').trim();
@@ -367,8 +374,14 @@ export function cleanRoleLabel(role: string): string {
 
 export function getRoleBadgeStyle(role: string): { bg: string; color: string; border: string } {
   const r = (role || '').toLowerCase();
-  if (r.includes('regie')) {
+  if (r.includes('regie') || r.includes('régie')) {
     return { bg: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', border: 'rgba(245, 158, 11, 0.4)' }; // Amber gold
+  }
+  if (r.includes('chefdetir') || r.includes('chef de tir')) {
+    return { bg: 'rgba(249, 115, 22, 0.18)', color: '#fb923c', border: 'rgba(249, 115, 22, 0.45)' }; // Vibrant Pyro Orange-Red
+  }
+  if (r.includes('pupitreur')) {
+    return { bg: 'rgba(217, 70, 239, 0.16)', color: '#e879f9', border: 'rgba(217, 70, 239, 0.4)' }; // Console Violet/Magenta
   }
   if (r.includes('coord') || r.includes('lead')) {
     return { bg: 'rgba(244, 63, 94, 0.16)', color: '#fb7185', border: 'rgba(244, 63, 94, 0.4)' }; // Rose Coral
@@ -379,6 +392,69 @@ export function getRoleBadgeStyle(role: string): { bg: string; color: string; bo
   if (r.includes('maint') || r.includes('matmops')) {
     return { bg: 'rgba(168, 85, 247, 0.16)', color: '#c084fc', border: 'rgba(168, 85, 247, 0.4)' }; // Purple
   }
+  if (r.includes('parkwide') || r.includes('runner')) {
+    return { bg: 'rgba(16, 185, 129, 0.14)', color: '#34d399', border: 'rgba(16, 185, 129, 0.35)' }; // Emerald
+  }
+  if (r.includes('magasinier') || r.includes('atelier') || r.includes('bunker')) {
+    return { bg: 'rgba(99, 102, 241, 0.16)', color: '#a5b4fc', border: 'rgba(99, 102, 241, 0.38)' }; // Indigo
+  }
   return { bg: 'rgba(56, 189, 248, 0.10)', color: '#7dd3fc', border: 'rgba(56, 189, 248, 0.25)' };
+}
+
+/**
+ * Repairs cross-year dates (e.g. "27/12 -> 02/01" where Jan 01/02 were stored with the start year).
+ */
+export function repairCrossYearRecords<T extends { date: string; weekLabel: string }>(records: T[]): T[] {
+  if (!Array.isArray(records) || records.length === 0) return records;
+
+  const weekRolloverInfo = new Map<string, { startMonth: number; endMonth: number; startYear: number }>();
+  const byWeek = new Map<string, T[]>();
+
+  for (const r of records) {
+    if (!r?.weekLabel || !r?.date) continue;
+    if (!byWeek.has(r.weekLabel)) byWeek.set(r.weekLabel, []);
+    byWeek.get(r.weekLabel)!.push(r);
+  }
+
+  for (const [wl, recs] of byWeek.entries()) {
+    const wm = wl.match(/(\d{2})\/(\d{2})\s*→\s*(\d{2})\/(\d{2})/);
+    if (!wm) continue;
+    const startMonth = parseInt(wm[2], 10);
+    const endMonth = parseInt(wm[4], 10);
+    if (startMonth <= endMonth) continue; // not crossing year boundary
+
+    const startMonthYears = new Set<number>();
+    for (const r of recs) {
+      const dm = r.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!dm) continue;
+      const y = parseInt(dm[1], 10);
+      const m = parseInt(dm[2], 10);
+      if (m >= startMonth) startMonthYears.add(y);
+    }
+
+    if (startMonthYears.size === 1) {
+      const [startYear] = Array.from(startMonthYears);
+      weekRolloverInfo.set(wl, { startMonth, endMonth, startYear });
+    }
+  }
+
+  if (weekRolloverInfo.size === 0) return records;
+
+  let changed = false;
+  const out = records.map(r => {
+    const info = weekRolloverInfo.get(r.weekLabel);
+    if (!info) return r;
+    const dm = r.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!dm) return r;
+    const y = parseInt(dm[1], 10);
+    const m = parseInt(dm[2], 10);
+    if (m <= info.endMonth && y === info.startYear) {
+      changed = true;
+      return { ...r, date: `${info.startYear + 1}-${dm[2]}-${dm[3]}` };
+    }
+    return r;
+  });
+
+  return changed ? out : records;
 }
 

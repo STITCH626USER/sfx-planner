@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, getShiftLiveStatus, parseRange } from './lib/utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, type DailyWeatherSummary } from './lib/weather';
@@ -72,48 +72,6 @@ function formatDateParts(iso: string): { dayName: string; dayNum: string; monthN
   };
 }
 
-
-function cleanRoleLabel(role: string): string {
-  if (!role) return '';
-  const r = role.trim();
-  // If it's a generic "Tech Sfx", shorten to "Tech" so technician names have plenty of room
-  if (r.toLowerCase() === 'tech sfx') return 'Tech';
-  // "Tech Sfx SecuPhare" -> "SecuPhare"
-  if (/^tech\s+sfx\s+/i.test(r)) {
-    return r.replace(/^tech\s+sfx\s+/i, '').trim();
-  }
-  // "Tech SecuPhare" -> "SecuPhare"
-  if (/^tech\s+(secu|ponton|bassin)/i.test(r)) {
-    return r.replace(/^tech\s+/i, '').trim();
-  }
-  // "AsstCoordinateur" -> "Asst Coord"
-  if (/^asstcoordinateur$/i.test(r)) return 'Asst Coord';
-  return r;
-}
-
-function getRoleBadgeStyle(role: string): { bg: string; color: string; border: string } {
-  const r = (role || '').toLowerCase();
-  if (r.includes('regie')) {
-    return { bg: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', border: 'rgba(245, 158, 11, 0.4)' }; // Amber gold
-  }
-  if (r.includes('coord') || r.includes('lead')) {
-    return { bg: 'rgba(244, 63, 94, 0.16)', color: '#fb7185', border: 'rgba(244, 63, 94, 0.4)' }; // Rose Coral
-  }
-  if (r.includes('secu') || r.includes('ponton') || r.includes('bassin')) {
-    return { bg: 'rgba(20, 184, 166, 0.16)', color: '#2dd4bf', border: 'rgba(20, 184, 166, 0.4)' }; // Teal / Cyan
-  }
-  if (r.includes('maint') || r.includes('matmops')) {
-    return { bg: 'rgba(168, 85, 247, 0.16)', color: '#c084fc', border: 'rgba(168, 85, 247, 0.4)' }; // Purple
-  }
-  if (r.includes('parkwide') || r.includes('runner')) {
-    return { bg: 'rgba(16, 185, 129, 0.14)', color: '#34d399', border: 'rgba(16, 185, 129, 0.35)' }; // Emerald
-  }
-  if (r.includes('magasinier') || r.includes('atelier') || r.includes('bunker')) {
-    return { bg: 'rgba(99, 102, 241, 0.16)', color: '#a5b4fc', border: 'rgba(99, 102, 241, 0.38)' }; // Indigo
-  }
-  // Default Tech role: Crisp glacier slate
-  return { bg: 'rgba(56, 189, 248, 0.10)', color: '#7dd3fc', border: 'rgba(56, 189, 248, 0.25)' };
-}
 
 function timePillClass(time: string, scene: string, isFO?: boolean): string {
   if (time === 'OFF') return 'time-pill off';
@@ -644,7 +602,7 @@ export default function App() {
   const [records, setRecords] = useState<PlanningRecord[]>(() => {
     try {
       const saved = localStorage.getItem('sfx_records');
-      return saved ? JSON.parse(saved) : [];
+      return saved ? repairCrossYearRecords(JSON.parse(saved)) : [];
     } catch { return []; }
   });
 
@@ -2257,7 +2215,7 @@ function DayCard({
           <div className="day-scene" data-testid={`scene-${rec.date}`}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span className="day-scene-name" style={{ fontWeight: 700, fontSize: '15px' }}>
-                {isTrainingScene(rec.scene) ? `🎓 ${cleanSceneName(rec.scene)}` : cleanSceneName(rec.scene)}
+                {isTrainingScene(rec.scene) ? `🎓 ${formatDisplaySceneName(rec.scene)}` : formatDisplaySceneName(rec.scene)}
               </span>
               {rec.role && (
                 <span
@@ -2436,7 +2394,7 @@ function DayCard({
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg)' }}>
-                    {isTrainingScene(rec.scene) ? `🎓 ${cleanSceneName(rec.scene)}` : cleanSceneName(rec.scene)}
+                    {isTrainingScene(rec.scene) ? `🎓 ${formatDisplaySceneName(rec.scene)}` : formatDisplaySceneName(rec.scene)}
                   </span>
                   {rec.role && (
                     <span
