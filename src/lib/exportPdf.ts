@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PlanningRecord } from './parsePdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, dayInitials, cleanSceneName, parseRange, cleanRoleLabel } from './utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, dayInitials, cleanSceneName, formatDisplaySceneName, isCascadeMaintenanceShift, parseRange, cleanRoleLabel } from './utils';
 
 /* ─── Design Tokens (matches app CSS) ─── */
 const AMBER2:  [number,number,number] = [232, 130, 30];
@@ -219,12 +219,47 @@ function drawAvatar(doc: jsPDF, x: number, y: number, name: string, color: [numb
 }
 
 /* ─── Scene Card ─── */
-/* ─── Night Shift Detection & Vector Moon Icon ─── */
+/* ─── Night Shift & Cascade Maintenance Tokens ─── */
 const NIGHT_BG: [number, number, number] = [238, 242, 255];     // Indigo-50
 const NIGHT_BORDER: [number, number, number] = [165, 180, 252]; // Indigo-300
 const NIGHT_PILL_BG: [number, number, number] = [30, 41, 59];   // Slate-800
 const NIGHT_PILL_BORDER: [number, number, number] = [79, 70, 229]; // Indigo-600
 const NIGHT_ACCENT: [number, number, number] = [67, 56, 202];   // Indigo-700
+
+const MAINT_BG: [number, number, number] = [255, 251, 235];     // Amber-50
+const MAINT_BORDER: [number, number, number] = [252, 211, 77];  // Amber-300
+const MAINT_PILL_BG: [number, number, number] = [180, 83, 9];   // Amber-700
+const MAINT_PILL_BORDER: [number, number, number] = [217, 119, 6]; // Amber-600
+
+function drawMaintenanceSectionHeader(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  w: number,
+  count?: number,
+  compact = false
+) {
+  const barH = compact ? 3.8 : 4.2;
+  const label = count && count > 1 ? `MAINTENANCE (${count})` : 'MAINTENANCE';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(compact ? 4.6 : 5.0);
+  const textW = doc.getTextWidth(label);
+  const badgeW = textW + (compact ? 4.2 : 4.8);
+  const badgeH = compact ? 3.3 : 3.6;
+  const by = y + (barH - badgeH) / 2;
+
+  doc.setDrawColor(...MAINT_BORDER);
+  doc.setLineWidth(0.22);
+  doc.line(x, y + barH / 2, x + w, y + barH / 2);
+
+  doc.setFillColor(...MAINT_PILL_BG);
+  doc.setDrawColor(...MAINT_PILL_BORDER);
+  doc.setLineWidth(0.2);
+  doc.roundedRect(x, by, badgeW, badgeH, 0.9, 0.9, 'FD');
+
+  doc.setTextColor(255, 255, 255);
+  doc.text(label, x + badgeW / 2, by + badgeH * 0.71, { align: 'center' });
+}
 
 function isNightShift(timeStr: string): boolean {
   if (!timeStr || /^off$/i.test(timeStr)) return false;
@@ -290,14 +325,23 @@ function drawNightSectionHeader(
 /* ─── Role Pill Style for PDF (Print-Friendly High Contrast) ─── */
 function getPdfRoleColors(role: string): { bg: [number, number, number]; border: [number, number, number]; text: [number, number, number] } {
   const r = (role || '').toLowerCase();
-  if (r.includes('regie')) {
+  if (r.includes('regie') || r.includes('régie')) {
     return { bg: [254, 243, 199], border: [245, 158, 11], text: [146, 64, 14] }; // Amber Gold
+  }
+  if (r.includes('chefdetir') || r.includes('chef de tir')) {
+    return { bg: [255, 237, 213], border: [249, 115, 22], text: [154, 52, 18] }; // Pyro Orange
+  }
+  if (r.includes('pupitreur')) {
+    return { bg: [250, 232, 255], border: [217, 70, 239], text: [134, 25, 143] }; // Console Magenta
   }
   if (r.includes('coord') || r.includes('lead') || r.includes('asst')) {
     return { bg: [255, 228, 230], border: [244, 63, 94], text: [159, 18, 57] }; // Rose Coral
   }
   if (r.includes('secu') || r.includes('ponton') || r.includes('bassin')) {
     return { bg: [204, 251, 241], border: [20, 184, 166], text: [17, 94, 89] }; // Teal
+  }
+  if (r.includes('runner')) {
+    return { bg: [209, 250, 229], border: [16, 185, 129], text: [6, 95, 70] }; // Emerald
   }
   if (r.includes('atelier') || r.includes('bunker') || r.includes('magasin') || r.includes('parkwide')) {
     return { bg: [224, 242, 254], border: [56, 189, 248], text: [3, 105, 161] }; // Sky Blue
@@ -316,14 +360,21 @@ const C_MARGIN = 10;   // page margin
 
 function calcSceneCardContentH(
   rows: Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>,
-  rowH: number
+  rowH: number,
+  themeColorName?: string
 ): number {
   if (rows.length === 0) return rowH;
   let contentH = 0;
   let nightCount = 0;
+  let maintCount = 0;
   for (const r of rows) {
     contentH += r.subtext ? rowH + 2.4 : rowH;
     if (isNightShift(r.time)) nightCount++;
+    else if (themeColorName && isCascadeMaintenanceShift(themeColorName, r.time)) maintCount++;
+  }
+  if (maintCount > 0) {
+    const hasShowRows = rows.length > maintCount + nightCount;
+    contentH += 4.6 + (hasShowRows ? 1.4 : 0);
   }
   if (nightCount > 0) {
     contentH += 4.6; // Night section header height
@@ -338,16 +389,18 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
   const headerH = C_HEADER;
   const padX = 3.5; const padTop = C_PAD_T; const padBot = C_PAD_B;
 
-  // Ensure Day/Show shifts are listed first, followed by Night shifts
-  const sortedRows = [...rows].sort((a, b) => {
-    const nA = isNightShift(a.time) ? 1 : 0;
-    const nB = isNightShift(b.time) ? 1 : 0;
-    if (nA !== nB) return nA - nB;
-    return 0;
-  });
+  const getTier = (t: string) => {
+    if (isNightShift(t)) return 2;
+    if (isCascadeMaintenanceShift(themeColorName, t)) return 0;
+    return 1;
+  };
 
+  // Maintenance (0) -> Day/Show (1) -> Night (2)
+  const sortedRows = [...rows].sort((a, b) => getTier(a.time) - getTier(b.time));
+
+  const maintCount = sortedRows.filter(r => isCascadeMaintenanceShift(themeColorName, r.time)).length;
   const nightCount = sortedRows.filter(r => isNightShift(r.time)).length;
-  const contentH = calcSceneCardContentH(sortedRows, rowH);
+  const contentH = calcSceneCardContentH(sortedRows, rowH, themeColorName);
   const cardH = Math.max(dateStr ? 16 : 0, headerH + padTop + contentH + padBot);
 
   const cardX = x;
@@ -419,11 +472,34 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
     doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...MUTED);
     doc.text('Aucun technicien', cardX + padX + 2, ry + rowH * 0.62);
   } else {
+    let maintSectionStarted = false;
     let nightSectionStarted = false;
     for (let rIdx = 0; rIdx < sortedRows.length; rIdx++) {
       const row = sortedRows[rIdx];
       const isNight = isNightShift(row.time);
+      const isMaint = !isNight && isCascadeMaintenanceShift(themeColorName, row.time);
+      const prevIsMaint = rIdx > 0 && !isNightShift(sortedRows[rIdx - 1].time) && isCascadeMaintenanceShift(themeColorName, sortedRows[rIdx - 1].time);
       const currentH = row.subtext ? rowH + 2.4 : rowH;
+
+      if (isMaint && !maintSectionStarted) {
+        maintSectionStarted = true;
+        let maintRowsH = 0;
+        for (const mr of sortedRows) {
+          if (!isNightShift(mr.time) && isCascadeMaintenanceShift(themeColorName, mr.time)) {
+            maintRowsH += mr.subtext ? rowH + 2.4 : rowH;
+          }
+        }
+        const maintBoxH = 4.6 + maintRowsH + 0.4;
+        doc.setFillColor(...MAINT_BG);
+        doc.setDrawColor(...MAINT_BORDER);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(cardX + 1.8, ry + 0.2, cardW - 3.6, maintBoxH, 1.2, 1.2, 'FD');
+
+        drawMaintenanceSectionHeader(doc, cardX + padX + 0.2, ry + 0.4, cardW - padX * 2 - 0.4, maintCount, false);
+        ry += 4.6;
+      } else if (!isMaint && prevIsMaint && !isNight) {
+        ry += 1.4;
+      }
 
       if (isNight && !nightSectionStarted) {
         nightSectionStarted = true;
@@ -436,7 +512,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
 
         drawNightSectionHeader(doc, cardX + padX + 0.2, ry + 0.4, cardW - padX * 2 - 0.4, nightCount, false);
         ry += 4.6;
-      } else if (rIdx > 0) {
+      } else if (rIdx > 0 && !(isMaint && !maintSectionStarted) && !(!isMaint && prevIsMaint)) {
         // Subtle alternating row separator
         doc.setDrawColor(isNight ? 214 : 241, isNight ? 222 : 245, isNight ? 248 : 249);
         doc.setLineWidth(0.18);
@@ -524,7 +600,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
 
 /* ─── Simulate layout to count pages (pure, no rendering) ─── */
 function simulatePages(
-  blocks: Array<{rows: Array<unknown>}>,
+  blocks: Array<{rows: Array<unknown>; themeColorName?: string}>,
   cols: number, rowH: number,
   pageW: number, pageH: number, headerH: number
 ): number {
@@ -535,7 +611,11 @@ function simulatePages(
   const colYs = new Array(cols).fill(headerH);
   let pages = 1;
   for (const block of blocks) {
-    const contentH = calcSceneCardContentH(block.rows as Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>, rowH);
+    const contentH = calcSceneCardContentH(
+      block.rows as Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>,
+      rowH,
+      block.themeColorName
+    );
     const cardH = C_HEADER + C_PAD_T + contentH + C_PAD_B;
     let bestCol = 0; let minY = colYs[0];
     for (let i=1; i<cols; i++) if (colYs[i] < minY) { minY=colYs[i]; bestCol=i; }
@@ -549,7 +629,7 @@ function simulatePages(
 
 /* ─── Find optimal column count to minimize pages ─── */
 function findBestCols(
-  blocks: Array<{rows: Array<unknown>}>,
+  blocks: Array<{rows: Array<unknown>; themeColorName?: string}>,
   pageW: number, pageH: number, headerH: number,
   rowH: number, maxCols: number
 ): number {
@@ -572,7 +652,7 @@ function layoutCards(doc: jsPDF, blocks: Array<{header:string;themeColorName:str
 
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
-    const contentH = calcSceneCardContentH(block.rows, rowH);
+    const contentH = calcSceneCardContentH(block.rows, rowH, block.themeColorName);
     const cardH = Math.max(block.dateStr ? 16 : 0, C_HEADER + C_PAD_T + contentH + C_PAD_B);
     
     // Find shortest column
@@ -669,9 +749,12 @@ export async function exportDayPdf(date: string, records: PlanningRecord[]): Pro
       return a[0].localeCompare(b[0], 'fr');
     })
     .map(([scene, rows]) => ({
-      header: cleanText(cleanSceneName(scene)),
+      header: cleanText(formatDisplaySceneName(scene)),
       themeColorName: scene,
       rows: rows.sort((a, b) => {
+        const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
+        const tDiff = tier(a.time) - tier(b.time);
+        if (tDiff !== 0) return tDiff;
         const rA = parseRange(a.time);
         const rB = parseRange(b.time);
         if (rA && rB && rA.start !== rB.start) return rA.start - rB.start;
@@ -700,7 +783,7 @@ export async function exportEmployeePdf(employee: string, records: PlanningRecor
 
   for (const r of empRecs) {
     if (!dateMap.has(r.date)) dateMap.set(r.date, []);
-    const clean = cleanSceneName(r.scene) || '-';
+    const clean = formatDisplaySceneName(r.scene) || '-';
     const role = (r.role && !isTrainingScene(r.scene)) ? cleanRoleLabel(r.role) : '';
     const name = clean;
     let isFO = false;
@@ -848,16 +931,22 @@ async function generateIndivPdf(opts: {
   const calcDayNaturalH = (rows: Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>): number => {
     const isOff = rows.length === 0 || rows.every(r => /^off$/i.test(r.time));
     if (isOff) return isSceneMode ? 12.8 : 20.7;
+    const maintCount = (isSceneMode && opts.themeColorName)
+      ? rows.filter(r => !isNightShift(r.time) && isCascadeMaintenanceShift(opts.themeColorName!, r.time)).length
+      : 0;
     if (!isSceneMode && rows.length === 1) return 20.7;
     if (rows.length === 1) {
       const hasNight = isNightShift(rows[0].time);
-      return hasNight ? 20.5 : 18.6;
+      return (hasNight || maintCount > 0) ? 20.5 : 18.6;
     }
     const nightCount = rows.filter(r => isNightShift(r.time)).length;
     const hasNightHdr = nightCount > 0;
+    const hasMaintHdr = maintCount > 0;
+    const hasShowRows = rows.length > maintCount + nightCount;
     const rowH = 4.4;
     const nightHdrH = hasNightHdr ? 4.3 : 0;
-    return Math.max(18.6, 2.6 + rows.length * rowH + nightHdrH);
+    const maintHdrH = hasMaintHdr ? (4.3 + (hasShowRows ? 1.0 : 0)) : 0;
+    return Math.max(18.6, 2.6 + rows.length * rowH + nightHdrH + maintHdrH);
   };
 
   interface ColumnSegment {
@@ -1166,13 +1255,13 @@ function drawIndivDayBlock(
     }
   }
 
-  // Sort rows so Day/Show shifts are grouped first, followed by Night shifts
-  const rows = [...rawRows].sort((a, b) => {
-    const nA = isNightShift(a.time) ? 1 : 0;
-    const nB = isNightShift(b.time) ? 1 : 0;
-    if (nA !== nB) return nA - nB;
-    return 0;
-  });
+  // Sort rows: Maintenance (0) -> Day/Show (1) -> Night (2)
+  const getTier = (t: string) => {
+    if (isNightShift(t)) return 2;
+    if (themeColorName && isCascadeMaintenanceShift(themeColorName, t)) return 0;
+    return 1;
+  };
+  const rows = [...rawRows].sort((a, b) => getTier(a.time) - getTier(b.time));
 
   const isOff = rows.length === 0 || rows.every(r => /^off$/i.test(r.time));
   const firstActiveRow = !isOff ? rows[0] : null;
@@ -1290,13 +1379,14 @@ function drawIndivDayBlock(
     const row = rows[0];
     const isFO = row.isFO || isTrainingScene(row.name);
     const isNight = isNightShift(row.time);
+    const isMaint = !isNight && Boolean(themeColorName && isCascadeMaintenanceShift(themeColorName, row.time));
     const sc = getSceneColor(themeColorName || row.name);
     const scBg: [number, number, number] = isFO ? [245, 243, 255] : (isNight ? NIGHT_PILL_BG : (isSceneCard ? [241, 245, 249] : sc.rgbBg));
     const scAccent: [number, number, number] = isFO ? VIOLET : (isNight ? NIGHT_PILL_BORDER : (isSceneCard ? [148, 163, 184] : sc.rgbAccent));
     const scText: [number, number, number] = isFO ? [76, 29, 149] : (isNight ? [255, 255, 255] : (isSceneCard ? [15, 23, 42] : sc.rgbText));
     const cleanTime = (row.time || '').replace(/\s*-\s*/, ' - ');
 
-    const rawNm = cleanText(cleanSceneName(row.name));
+    const rawNm = cleanText(themeColorName ? cleanSceneName(row.name) : formatDisplaySceneName(row.name));
     let mainName = rawNm;
     let roleStr = row.role || '';
     const matchRole = rawNm.match(/^(.*?)\s*\((.*?)\)$/);
@@ -1313,7 +1403,7 @@ function drawIndivDayBlock(
     const pillW = tw + 4.0;
     const pillH = 5.0;
     const pillX = x + w - pillW - 2.0;
-    const hasSecondLine = Boolean(roleStr || subStr || isNight);
+    const hasSecondLine = Boolean(roleStr || subStr || isNight || isMaint);
     const pillY = hasSecondLine ? y + 3.0 : y + (h - pillH) / 2;
 
     doc.setFillColor(...scBg);
@@ -1347,6 +1437,20 @@ function drawIndivDayBlock(
     if (hasSecondLine) {
       let curSubX = rx;
       const subY = y + 12.6;
+      if (isMaint) {
+        const mLabel = 'MAINTENANCE';
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.0);
+        const mw = doc.getTextWidth(mLabel) + 3.4;
+        const mh = 3.7;
+        doc.setFillColor(...MAINT_PILL_BG);
+        doc.setDrawColor(...MAINT_PILL_BORDER);
+        doc.setLineWidth(0.18);
+        doc.roundedRect(curSubX, subY - 2.7, mw, mh, 0.8, 0.8, 'FD');
+        doc.setTextColor(255, 255, 255);
+        doc.text(mLabel, curSubX + mw / 2, subY - 0.1, { align: 'center' });
+        curSubX += mw + 1.4;
+      }
       if (isNight) {
         const nLabel = 'NUIT';
         doc.setFont('helvetica', 'bold');
@@ -1393,24 +1497,51 @@ function drawIndivDayBlock(
       }
     }
   } else {
-    // 2 or more rows inside the day card (with automatic ÉQUIPE DE NUIT visual separation)
+    // 2 or more rows inside the day card (with automatic MAINTENANCE & ÉQUIPE DE NUIT visual separation)
+    const maintCount = themeColorName ? rows.filter(r => !isNightShift(r.time) && isCascadeMaintenanceShift(themeColorName, r.time)).length : 0;
     const nightCount = rows.filter(r => isNightShift(r.time)).length;
+    const hasMaintHdr = maintCount > 0;
+    const hasShowRows = rowCount > maintCount + nightCount;
     const hasNightHdr = nightCount > 0;
     const padY = 1.1;
     const innerH = h - padY * 2;
+    const maintHdrUnits = hasMaintHdr ? (0.95 + (hasShowRows ? 0.22 : 0)) : 0;
     const nightHdrUnits = hasNightHdr ? 0.95 : 0;
-    const unitH = innerH / (rowCount + nightHdrUnits);
+    const unitH = innerH / (rowCount + nightHdrUnits + maintHdrUnits);
     const rH = unitH;
+    const maintHdrH = hasMaintHdr ? unitH * 0.95 : 0;
+    const maintGapH = (hasMaintHdr && hasShowRows) ? unitH * 0.22 : 0;
     const nightHdrH = hasNightHdr ? unitH * 0.95 : 0;
 
     let curRowY = y + padY;
+    let maintSectionDrawn = false;
     let nightSectionDrawn = false;
 
     for (let idx = 0; idx < rowCount; idx++) {
       const row = rows[idx];
       const isNight = isNightShift(row.time);
+      const isMaint = !isNight && Boolean(themeColorName && isCascadeMaintenanceShift(themeColorName, row.time));
+      const prevIsMaint = idx > 0 && !isNightShift(rows[idx - 1].time) && Boolean(themeColorName && isCascadeMaintenanceShift(themeColorName, rows[idx - 1].time));
       const isFO = row.isFO || isTrainingScene(row.name);
       const sc = getSceneColor(themeColorName || row.name);
+
+      if (isMaint && !maintSectionDrawn) {
+        maintSectionDrawn = true;
+        const maintBoxY = curRowY;
+        const maintBoxH = maintHdrH + maintCount * rH + 0.2;
+        const maintBoxX = rx - 1.2;
+        const maintBoxW = (x + w - 1.0) - maintBoxX;
+
+        doc.setFillColor(...MAINT_BG);
+        doc.setDrawColor(...MAINT_BORDER);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(maintBoxX, maintBoxY, maintBoxW, maintBoxH, 1.2, 1.2, 'FD');
+
+        drawMaintenanceSectionHeader(doc, rx - 0.2, curRowY + 0.2, (x + w - 2.0) - (rx - 0.2), maintCount, true);
+        curRowY += maintHdrH;
+      } else if (!isMaint && prevIsMaint && !isNight) {
+        curRowY += maintGapH;
+      }
 
       // Draw Night Section background container + header right before the first Night row
       if (isNight && !nightSectionDrawn) {
@@ -1481,7 +1612,7 @@ function drawIndivDayBlock(
 
       // Role pill next to time pill
       let rightEdge = pillX - 1.1;
-      const rawNm = cleanText(cleanSceneName(row.name));
+      const rawNm = cleanText(themeColorName ? cleanSceneName(row.name) : formatDisplaySceneName(row.name));
       let mainName = rawNm.replace(/\s*\([^)]*\).*$/, '').replace(/\s*\[[^\]]*\].*$/, '').trim();
       let roleStr = row.role || '';
       const matchRole = rawNm.match(/\((.*?)\)/);
@@ -1526,7 +1657,8 @@ function drawIndivDayBlock(
       doc.text(dispScene, rx, rowMidY + 0.95);
 
       const nextIsNightStart = idx + 1 < rowCount && !isNight && isNightShift(rows[idx + 1].time);
-      if (idx < rowCount - 1 && !nextIsNightStart) {
+      const nextLeavesMaint = idx + 1 < rowCount && isMaint && !isCascadeMaintenanceShift(themeColorName || '', rows[idx + 1].time);
+      if (idx < rowCount - 1 && !nextIsNightStart && !nextLeavesMaint) {
         doc.setDrawColor(isNight ? 209 : 226, isNight ? 218 : 232, isNight ? 245 : 240);
         doc.setLineWidth(0.15);
         doc.line(rx, rowY + rH, x + w - 2, rowY + rH);
@@ -1604,6 +1736,9 @@ export async function exportScenePdf(scene: string, records: PlanningRecord[]): 
 
   for (const d of allDatesTotal) {
     dateMap.get(d)!.sort((a, b) => {
+      const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
+      const tDiff = tier(a.time) - tier(b.time);
+      if (tDiff !== 0) return tDiff;
       const rA = parseRange(a.time);
       const rB = parseRange(b.time);
       if (rA && rB && rA.start !== rB.start) return rA.start - rB.start;
@@ -1624,7 +1759,7 @@ export async function exportScenePdf(scene: string, records: PlanningRecord[]): 
   }
 
   await generateIndivPdf({
-    title: cleanText(cleanSceneName(scene)).toUpperCase(),
+    title: cleanText(formatDisplaySceneName(scene)).toUpperCase(),
     subtitle: period ? `Planning de scène · ${period}` : 'Planning de scène',
     statsBadge: `${sceneRecs.length} SERVICES · ${activeDays}/${allDatesTotal.length} JOURS · ${numWeeks} SEM.`,
     dateMap,
@@ -1661,6 +1796,7 @@ function shortenSceneName(scene: string): string {
   if (compact.includes('DFACT')) return 'DFACT S6';
   if (compact.includes('LIONKING')) return 'LION KING';
   if (compact.includes('MATM')) return 'MATM';
+  if (compact.includes('NEWYEAR')) return 'NEW YEAR';
   s = s.split(/\s+/)[0];
   if (s.length > 8) s = s.substring(0, 8);
   return s;
@@ -1671,7 +1807,7 @@ function getDailyAmplitude(recs: PlanningRecord[]): string {
   const withShift = recs.find(r => r.shiftTime && r.shiftTime !== 'OFF');
   if (withShift?.shiftTime) return withShift.shiftTime;
 
-  // 2. Parse working records to find min start and max end
+  // 2. Parse working records to find min start and max end (handling overnight shifts)
   let minStart = Infinity;
   let maxEnd = -Infinity;
 
@@ -1679,17 +1815,22 @@ function getDailyAmplitude(recs: PlanningRecord[]): string {
     if (!r.time || r.time === 'OFF' || /^off$/i.test(r.time)) continue;
     const rng = parseRange(r.time);
     if (rng) {
-      if (rng.start < minStart) minStart = rng.start;
-      if (rng.end > maxEnd) maxEnd = rng.end;
+      const s = rng.start;
+      let e = rng.end;
+      if (e <= s) e += 1440;
+      if (s < minStart) minStart = s;
+      if (e > maxEnd) maxEnd = e;
     }
   }
 
   if (minStart !== Infinity && maxEnd !== -Infinity && minStart < maxEnd) {
     const pad = (n: number) => n.toString().padStart(2, '0');
-    const sH = Math.floor(minStart / 60);
-    const sM = minStart % 60;
-    const eH = Math.floor(maxEnd / 60);
-    const eM = maxEnd % 60;
+    const normStart = minStart % 1440;
+    const normEnd = maxEnd % 1440;
+    const sH = Math.floor(normStart / 60);
+    const sM = normStart % 60;
+    const eH = Math.floor(normEnd / 60);
+    const eM = normEnd % 60;
     return `${pad(sH)}:${pad(sM)}-${pad(eH)}:${pad(eM)}`;
   }
 

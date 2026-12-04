@@ -10326,3 +10326,47 @@ nav.seg button[aria-selected="true"] {
   color: #d97706;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15);
 }
+
+/* Cascade Maintenance / Show subtle dividers */
+.maintenance-shift-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.09);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.16);
+}
+
+:root[data-theme="light"] .maintenance-shift-divider {
+  background: #fffbeb;
+  color: #b45309;
+  border-bottom-color: #fde68a;
+}
+
+.show-shift-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 14px 5px 14px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-dim);
+  background: rgba(255, 255, 255, 0.015);
+  border-top: 1px dashed rgba(245, 158, 11, 0.3);
+}
+
+:root[data-theme="light"] .show-shift-divider {
+  background: #f8fafc;
+  color: #64748b;
+  border-top-color: #fcd34d;
+}

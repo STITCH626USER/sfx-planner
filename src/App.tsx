@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, getShiftLiveStatus, parseRange } from './lib/utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, type DailyWeatherSummary } from './lib/weather';
@@ -2656,95 +2656,124 @@ function SceneDetail({
             <div className="empty"><div className="empty-title">Personne sur cette scène ce jour.</div></div>
           ) : (
             <div className="modern-scene-card" data-testid="list-team">
-              {team.map((rec, rIdx) => {
-                const isFOVirtual = (rec as any).isFOVirtual;
-                const assocScenes = (rec as any).assocScenes;
-                const originalScene = (rec as any).originalScene;
-                const isFO = isTrainingScene(rec.scene) || isFOVirtual;
+              {(() => {
+                const sortedTeam = [...team].sort((a, b) => {
+                  const tier = (r: PlanningRecord) => {
+                    const tStr = (r as PlanningRecord & { shiftTime?: string }).shiftTime || r.time;
+                    const rng = parseRange(r.time);
+                    if (rng && rng.start >= 18 * 60) return 2;
+                    if (isCascadeMaintenanceShift(scene, tStr)) return 0;
+                    return 1;
+                  };
+                  return tier(a) - tier(b);
+                });
+                return sortedTeam.map((rec, rIdx) => {
+                  const isFOVirtual = (rec as any).isFOVirtual;
+                  const assocScenes = (rec as any).assocScenes;
+                  const originalScene = (rec as any).originalScene;
+                  const isFO = isTrainingScene(rec.scene) || isFOVirtual;
 
-                const range = parseRange(rec.time);
-                const isNight = range ? range.start >= 18 * 60 : false;
-                const prevRange = rIdx > 0 ? parseRange(team[rIdx - 1].time) : null;
-                const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
-                const showNightHeader = isNight && !prevIsNight && rIdx > 0;
+                  const range = parseRange(rec.time);
+                  const isNight = range ? range.start >= 18 * 60 : false;
+                  const prevRange = rIdx > 0 ? parseRange(sortedTeam[rIdx - 1].time) : null;
+                  const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
+                  const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
-                const targetEmp = (rec as any).originalEmployeeName || rec.employee;
-                const { last, first } = splitPrettyName(prettyName(rec.employee));
-                const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
-                const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+                  const shiftOrTime = (rec as PlanningRecord & { shiftTime?: string }).shiftTime || rec.time;
+                  const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
+                  const prevShiftOrTime = rIdx > 0 ? ((sortedTeam[rIdx - 1] as PlanningRecord & { shiftTime?: string }).shiftTime || sortedTeam[rIdx - 1].time) : '';
+                  const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
+                  const showMaintHeader = isMaint && !prevIsMaint;
+                  const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
 
-                return (
-                  <div key={`${rec.employee}-${rec.time}-${rec.scene}`}>
-                    {showNightHeader && (
-                      <div className="night-shift-divider">
-                        <span>🌙 Équipe de nuit</span>
-                      </div>
-                    )}
-                    <div
-                      className="compact-team-row is-clickable"
-                      role="button"
-                      tabIndex={0}
-                      data-testid={`team-${rec.employee}`}
-                      aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
-                      onClick={() => onViewEmployee(targetEmp)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onViewEmployee(targetEmp);
-                        }
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div className="team-name compact-name">
-                          {isFOVirtual ? `🎓 ` : ''}
-                          <span className="tech-name-last">{last}</span>
-                          {first && <span className="tech-name-first"> {first}</span>}
+                  const targetEmp = (rec as any).originalEmployeeName || rec.employee;
+                  const { last, first } = splitPrettyName(prettyName(rec.employee));
+                  const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
+                  const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+
+                  return (
+                    <div key={`${rec.employee}-${rec.time}-${rec.scene}`}>
+                      {showMaintHeader && (
+                        <div className="maintenance-shift-divider">
+                          <span>🔧 Maintenance</span>
                         </div>
-                        {isFOVirtual && originalScene && (
-                          <div className="team-meta compact-meta">
-                            <span>En formation ({originalScene})</span>
+                      )}
+                      {showAfterMaintShowHeader && (
+                        <div className="show-shift-divider">
+                          <span>✨ Show</span>
+                        </div>
+                      )}
+                      {showNightHeader && (
+                        <div className="night-shift-divider">
+                          <span>🌙 Équipe de nuit</span>
+                        </div>
+                      )}
+                      <div
+                        className="compact-team-row is-clickable"
+                        role="button"
+                        tabIndex={0}
+                        data-testid={`team-${rec.employee}`}
+                        aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
+                        onClick={() => onViewEmployee(targetEmp)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onViewEmployee(targetEmp);
+                          }
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div className="team-name compact-name">
+                            {isFOVirtual ? `🎓 ` : ''}
+                            <span className="tech-name-last">{last}</span>
+                            {first && <span className="tech-name-first"> {first}</span>}
                           </div>
-                        )}
-                      </div>
-                      <div className="compact-right-group">
-                        {showRolePill && (
-                          <div className="compact-role-cell">
-                            {isFO ? (
-                              <span
-                                className="role-pill"
-                                style={{
-                                  background: 'rgba(168, 85, 247, 0.16)',
-                                  color: '#c084fc',
-                                  borderColor: 'rgba(168, 85, 247, 0.4)',
-                                }}
-                                title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
-                              >
-                                🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
-                              </span>
-                            ) : (
-                              <span
-                                className="role-pill"
-                                style={{
-                                  background: getRoleBadgeStyle(rec.role || '').bg,
-                                  color: getRoleBadgeStyle(rec.role || '').color,
-                                  borderColor: getRoleBadgeStyle(rec.role || '').border,
-                                }}
-                                title={rec.role}
-                              >
-                                {cleanedRole}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
-                          {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
-                        </span>
-                        <span className="compact-row-chevron" aria-hidden="true">›</span>
+                          {isFOVirtual && originalScene && (
+                            <div className="team-meta compact-meta">
+                              <span>En formation ({originalScene})</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="compact-right-group">
+                          {showRolePill && (
+                            <div className="compact-role-cell">
+                              {isFO ? (
+                                <span
+                                  className="role-pill"
+                                  style={{
+                                    background: 'rgba(168, 85, 247, 0.16)',
+                                    color: '#c084fc',
+                                    borderColor: 'rgba(168, 85, 247, 0.4)',
+                                  }}
+                                  title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
+                                >
+                                  🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
+                                </span>
+                              ) : (
+                                <span
+                                  className="role-pill"
+                                  style={{
+                                    background: getRoleBadgeStyle(rec.role || '').bg,
+                                    color: getRoleBadgeStyle(rec.role || '').color,
+                                    borderColor: getRoleBadgeStyle(rec.role || '').border,
+                                  }}
+                                  title={rec.role}
+                                >
+                                  {cleanedRole}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
+                            {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
+                          </span>
+                          <span className="compact-row-chevron" aria-hidden="true">›</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                });
+              })()}
             </div>
           )}
         </>
@@ -3003,22 +3032,26 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
     }
 
     // Sort technicians inside each scene group:
-    // 1. Day shift first (start < 18:00), Night shift next (start >= 18:00)
+    // 1. Cascade Maintenance (12:00-21:00) -> Day/Show (< 18:00) -> Night (>= 18:00)
     // 2. Earliest start time to latest
     // 3. Name alphabetical
-    for (const [, teamList] of groups.entries()) {
+    for (const [groupName, teamList] of groups.entries()) {
       teamList.sort((a, b) => {
         const rangeA = parseRange(a.time);
         const rangeB = parseRange(b.time);
         const startA = rangeA ? rangeA.start : 9999;
         const startB = rangeB ? rangeB.start : 9999;
 
-        // Define night shift: starts at or after 18:00 (1080 min)
         const isNightA = startA >= 18 * 60;
         const isNightB = startB >= 18 * 60;
+        const isMaintA = !isNightA && isCascadeMaintenanceShift(groupName, (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time);
+        const isMaintB = !isNightB && isCascadeMaintenanceShift(groupName, (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time);
 
-        if (isNightA !== isNightB) {
-          return isNightA ? 1 : -1; // Day shifts first, night shifts after
+        const tierA = isNightA ? 2 : (isMaintA ? 0 : 1);
+        const tierB = isNightB ? 2 : (isMaintB ? 0 : 1);
+
+        if (tierA !== tierB) {
+          return tierA - tierB;
         }
 
         if (startA !== startB) {
@@ -3553,6 +3586,13 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                           const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
                           const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
+                          const shiftOrTime = rec.shiftTime || rec.time;
+                          const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
+                          const prevShiftOrTime = rIdx > 0 ? (sceneRecords[rIdx - 1].shiftTime || sceneRecords[rIdx - 1].time) : '';
+                          const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
+                          const showMaintHeader = isMaint && !prevIsMaint;
+                          const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
+
                           const rawEmp = extRec.originalEmployeeName || rec.employee;
                           const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
                           const { last, first } = splitPrettyName(prettyName(rec.employee));
@@ -3561,6 +3601,16 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
                           return (
                             <div key={`${rec.employee}-${rec.date}-${rec.time}-${rec.scene}`}>
+                              {showMaintHeader && (
+                                <div className="maintenance-shift-divider">
+                                  <span>🔧 Maintenance</span>
+                                </div>
+                              )}
+                              {showAfterMaintShowHeader && (
+                                <div className="show-shift-divider">
+                                  <span>✨ Show</span>
+                                </div>
+                              )}
                               {showNightHeader && (
                                 <div className="night-shift-divider">
                                   <span>🌙 Équipe de nuit</span>

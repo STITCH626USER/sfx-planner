@@ -458,3 +458,19 @@ export function repairCrossYearRecords<T extends { date: string; weekLabel: stri
   return changed ? out : records;
 }
 
+/**
+ * Returns true if the record is a daytime maintenance shift on Cascade (approx. 12:00-21:00/21:03).
+ */
+export function isCascadeMaintenanceShift(scene: string, timeStr: string): boolean {
+  if (!scene || !timeStr || /^off$/i.test(timeStr.trim())) return false;
+  if (!cleanSceneName(scene).toLowerCase().includes('cascade')) return false;
+  const rng = parseRange(timeStr);
+  if (!rng) return false;
+  return (
+    rng.start >= 11 * 60 + 50 &&
+    rng.start <= 12 * 60 + 15 &&
+    rng.end >= 20 * 60 + 50 &&
+    rng.end <= 21 * 60 + 15
+  );
+}
+
