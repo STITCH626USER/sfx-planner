@@ -100,6 +100,30 @@ export function cleanSceneName(scene: string): string {
   return s || scene;
 }
 
+/**
+ * Maps raw technical Chronos scene names to human-readable UI labels.
+ */
+export function formatDisplaySceneName(sceneRaw: string): string {
+  if (!sceneRaw) return '';
+  const clean = cleanSceneName(sceneRaw);
+  const lower = clean.toLowerCase();
+  if (isTrainingScene(sceneRaw) || lower === 'fo' || lower.includes('formation')) return 'Formations';
+  if (lower.includes('pooltechn')) return 'Pool SFX';
+  if (lower.includes('studiotsh')) return 'Studio T';
+  if (lower.includes('dfact')) return 'DFact S6';
+  if (lower.includes('lionking')) return 'Lion King';
+  if (lower.includes('matmops')) return 'MATM';
+  if (lower.includes('xmas')) return 'Xmas';
+  if (lower.includes('marvel')) return 'Marvel';
+  if (lower.includes('cascade')) return 'Cascade';
+  if (lower.includes('illumination')) return 'Illuminations';
+  if (lower.includes('arendelle')) return 'Arendelle';
+  if (lower.includes('halloween')) return 'Halloween';
+  if (lower.includes('castle')) return 'Castle';
+  if (lower.includes('videopolis')) return 'Videopolis';
+  return clean.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/Ops$/i, '').trim() || clean;
+}
+
 const KNOWN_FIRST_NAMES = new Set([
   'alexandre', 'anne sophie', 'anne-sophie', 'antoine', 'armand', 'arnaud',
   'arthur', 'aurelien', 'aurélien', 'balthazar', 'cedric', 'cédric', 'cedrick',
@@ -166,6 +190,29 @@ export function formatEmployeeName(raw: string): string {
 export function prettyName(s: string): string {
   if (!s) return '';
   return formatEmployeeName(s);
+}
+
+/**
+ * Splits a formatted "NOM Prénom" string into uppercase last name and first name tokens.
+ */
+export function splitPrettyName(pretty: string): { last: string; first: string } {
+  const tokens = (pretty || '').trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { last: '', first: '' };
+  let splitIdx = 0;
+  while (
+    splitIdx < tokens.length &&
+    /^[^a-zà-ÿ]+$/.test(tokens[splitIdx]) &&
+    /[A-ZÀ-Ý]/.test(tokens[splitIdx])
+  ) {
+    splitIdx++;
+  }
+  if (splitIdx === 0 || splitIdx === tokens.length) {
+    return { last: pretty.trim(), first: '' };
+  }
+  return {
+    last: tokens.slice(0, splitIdx).join(' '),
+    first: tokens.slice(splitIdx).join(' '),
+  };
 }
 
 export function dayInitials(name: string): string {

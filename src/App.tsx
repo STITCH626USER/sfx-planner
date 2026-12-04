@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, getShiftLiveStatus, parseRange } from './lib/utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, type DailyWeatherSummary } from './lib/weather';
@@ -104,6 +104,12 @@ function getRoleBadgeStyle(role: string): { bg: string; color: string; border: s
   }
   if (r.includes('maint') || r.includes('matmops')) {
     return { bg: 'rgba(168, 85, 247, 0.16)', color: '#c084fc', border: 'rgba(168, 85, 247, 0.4)' }; // Purple
+  }
+  if (r.includes('parkwide') || r.includes('runner')) {
+    return { bg: 'rgba(16, 185, 129, 0.14)', color: '#34d399', border: 'rgba(16, 185, 129, 0.35)' }; // Emerald
+  }
+  if (r.includes('magasinier') || r.includes('atelier') || r.includes('bunker')) {
+    return { bg: 'rgba(99, 102, 241, 0.16)', color: '#a5b4fc', border: 'rgba(99, 102, 241, 0.38)' }; // Indigo
   }
   // Default Tech role: Crisp glacier slate
   return { bg: 'rgba(56, 189, 248, 0.10)', color: '#7dd3fc', border: 'rgba(56, 189, 248, 0.25)' };
@@ -622,6 +628,7 @@ export default function App() {
   }, []);
 
   const [tab, setTab] = useState<Tab>('daily');
+  const [showSourcesDrawer, setShowSourcesDrawer] = useState(false);
 
   const [theme, setTheme] = useState<Theme>(() => {
     try {
@@ -1286,6 +1293,19 @@ export default function App() {
                 }
               }}
             />
+            {sources.length > 0 && (
+              <button
+                type="button"
+                className={`btn-header-sources ${showSourcesDrawer ? 'is-open' : ''}`}
+                onClick={() => setShowSourcesDrawer(v => !v)}
+                title="Gérer les semaines importées"
+                aria-expanded={showSourcesDrawer}
+                data-testid="btn-toggle-sources"
+              >
+                <span className="sources-badge-dot" />
+                <span>{sources.length} sem.</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn-header-theme"
@@ -1334,7 +1354,7 @@ export default function App() {
         />
 
         {sources.length > 0 && (
-          <div className="sources-strip" data-testid="sources-strip">
+          <div className={`sources-strip ${showSourcesDrawer ? 'is-open' : 'is-collapsed-mobile'}`} data-testid="sources-strip">
             {[...sources]
               .sort((a, b) => shortName(a.name).localeCompare(shortName(b.name), 'fr', { numeric: true }))
               .map(s => (
@@ -2613,43 +2633,34 @@ function SceneDetail({
               '--scene-accent': color.accent
             } as React.CSSProperties}
           >
-            <div className="modern-scene-head" style={{ padding: '14px 18px' }}>
+            <div className="modern-scene-head modern-scene-head-static" style={{ padding: '12px 16px' }}>
               <div className="modern-scene-info">
-                <div
-                  className="modern-scene-name"
-                  style={{ fontSize: 19 }}
-                  data-testid="text-scene-name"
-                >
-                  <span
-                    style={{
-                      width: '9px',
-                      height: '9px',
-                      borderRadius: '50%',
-                      background: color.accent,
-                      boxShadow: `0 0 9px ${color.accent}`,
-                      display: 'inline-block',
-                      flexShrink: 0,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span>{cleanName}</span>
-                </div>
-                <div className="modern-scene-sub" style={{ fontSize: 13, marginTop: 4 }}>
-                  {formatDateLong(date)} · {team.length} technicien{team.length > 1 ? 's' : ''}
+                <span className="modern-scene-accent-bar" style={{ background: color.accent }} aria-hidden="true" />
+                <div className="modern-scene-title-block">
+                  <div
+                    className="modern-scene-name"
+                    style={{ fontSize: 17 }}
+                    data-testid="text-scene-name"
+                  >
+                    <span>{formatDisplaySceneName(scene)}</span>
+                  </div>
+                  <div className="modern-scene-amplitude">
+                    {formatDateLong(date)}
+                  </div>
                 </div>
               </div>
-              <span
-                className="modern-scene-badge"
-                style={{
-                  background: `${color.accent}20`,
-                  color: color.accent,
-                  borderColor: `${color.accent}40`,
-                  fontSize: 13,
-                  padding: '3px 10px'
-                }}
-              >
-                {team.length}
-              </span>
+              <div className="modern-scene-head-right">
+                <span
+                  className="modern-scene-badge"
+                  style={{
+                    background: `${color.accent}20`,
+                    color: color.accent,
+                    borderColor: `${color.accent}40`,
+                  }}
+                >
+                  {team.length}
+                </span>
+              </div>
             </div>
 
             {/* Multiple scenes for technician on this day switcher if applicable */}
@@ -2699,6 +2710,11 @@ function SceneDetail({
                 const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
                 const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
+                const targetEmp = (rec as any).originalEmployeeName || rec.employee;
+                const { last, first } = splitPrettyName(prettyName(rec.employee));
+                const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
+                const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+
                 return (
                   <div key={`${rec.employee}-${rec.time}-${rec.scene}`}>
                     {showNightHeader && (
@@ -2706,57 +2722,66 @@ function SceneDetail({
                         <span>🌙 Équipe de nuit</span>
                       </div>
                     )}
-                    <div className="compact-team-row" data-testid={`team-${rec.employee}`}>
+                    <div
+                      className="compact-team-row is-clickable"
+                      role="button"
+                      tabIndex={0}
+                      data-testid={`team-${rec.employee}`}
+                      aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
+                      onClick={() => onViewEmployee(targetEmp)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onViewEmployee(targetEmp);
+                        }
+                      }}
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="team-name compact-name">
-                          {isFOVirtual ? `🎓 ` : ''}{prettyName(rec.employee)}
+                          {isFOVirtual ? `🎓 ` : ''}
+                          <span className="tech-name-last">{last}</span>
+                          {first && <span className="tech-name-first"> {first}</span>}
                         </div>
                         {isFOVirtual && originalScene && (
                           <div className="team-meta compact-meta">
-                            `En formation (${originalScene})`
+                            <span>En formation ({originalScene})</span>
                           </div>
                         )}
                       </div>
                       <div className="compact-right-group">
-                        <div className="compact-role-cell">
-                          {isFO ? (
-                            <span
-                              className="role-pill"
-                              style={{
-                                background: 'rgba(168, 85, 247, 0.16)',
-                                color: '#c084fc',
-                                borderColor: 'rgba(168, 85, 247, 0.4)',
-                              }}
-                              title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
-                            >
-                              🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
-                            </span>
-                          ) : rec.role ? (
-                            <span
-                              className="role-pill"
-                              style={{
-                                background: getRoleBadgeStyle(rec.role).bg,
-                                color: getRoleBadgeStyle(rec.role).color,
-                                borderColor: getRoleBadgeStyle(rec.role).border,
-                              }}
-                              title={rec.role}
-                            >
-                              {cleanRoleLabel(rec.role)}
-                            </span>
-                          ) : null}
-                        </div>
+                        {showRolePill && (
+                          <div className="compact-role-cell">
+                            {isFO ? (
+                              <span
+                                className="role-pill"
+                                style={{
+                                  background: 'rgba(168, 85, 247, 0.16)',
+                                  color: '#c084fc',
+                                  borderColor: 'rgba(168, 85, 247, 0.4)',
+                                }}
+                                title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
+                              >
+                                🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
+                              </span>
+                            ) : (
+                              <span
+                                className="role-pill"
+                                style={{
+                                  background: getRoleBadgeStyle(rec.role || '').bg,
+                                  color: getRoleBadgeStyle(rec.role || '').color,
+                                  borderColor: getRoleBadgeStyle(rec.role || '').border,
+                                }}
+                                title={rec.role}
+                              >
+                                {cleanedRole}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
                           {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
                         </span>
-                        <button
-                          type="button"
-                          className="btn-eye compact-eye"
-                          aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
-                          data-testid={`btn-view-employee-${rec.employee}`}
-                          onClick={() => onViewEmployee((rec as any).originalEmployeeName || rec.employee)}
-                        >
-                          <IconEye />
-                        </button>
+                        <span className="compact-row-chevron" aria-hidden="true">›</span>
                       </div>
                     </div>
                   </div>
@@ -2770,8 +2795,28 @@ function SceneDetail({
   );
 }
 
-function DailyDateBar({ records, date, onDateChange }: {
-  records: PlanningRecord[]; date: string; onDateChange: (d: string) => void;
+function DailyDateBar({
+  records,
+  date,
+  onDateChange,
+  searchOpen,
+  searchValue = '',
+  searchMatchCount = 0,
+  onOpenSearch,
+  onSearchChange,
+  onCloseSearch,
+  searchInputRef,
+}: {
+  records: PlanningRecord[];
+  date: string;
+  onDateChange: (d: string) => void;
+  searchOpen?: boolean;
+  searchValue?: string;
+  searchMatchCount?: number;
+  onOpenSearch?: () => void;
+  onSearchChange?: (val: string) => void;
+  onCloseSearch?: () => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const dates = useMemo(() => {
     const set = new Set<string>();
@@ -2786,9 +2831,74 @@ function DailyDateBar({ records, date, onDateChange }: {
 
   if (dates.length === 0) return null;
 
+  const showSearchInput = Boolean(searchOpen || searchValue.trim());
+
   return (
     <div className="daily-date-bar" data-testid="daily-date-bar">
-      <DatePicker dates={dates} date={date} records={records} onChange={onDateChange} />
+      <DatePicker
+        dates={dates}
+        date={date}
+        records={records}
+        onChange={onDateChange}
+        hasSearchTrigger={Boolean(onOpenSearch)}
+        searchActive={showSearchInput}
+        searchValue={searchValue}
+        onToggleSearch={() => {
+          if (showSearchInput) {
+            onCloseSearch?.();
+          } else {
+            onOpenSearch?.();
+          }
+        }}
+      />
+      {showSearchInput && onSearchChange && (
+        <div className="inline-daily-search-bar animate-fade-in">
+          <span className="inline-search-icon" aria-hidden="true">
+            <IconSearch />
+          </span>
+          <input
+            ref={searchInputRef}
+            id="daily-technician-filter"
+            name="daily_technician_query"
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="words"
+            spellCheck={false}
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-bwignore="true"
+            data-form-type="other"
+            data-dashlane-ignore="true"
+            data-private="true"
+            placeholder="Rechercher un technicien sur cette journée..."
+            value={searchValue}
+            onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                onCloseSearch?.();
+              }
+            }}
+            className="inline-daily-search-input"
+          />
+          {searchValue.trim() && (
+            <span className={searchMatchCount > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
+              {searchMatchCount > 0
+                ? `${searchMatchCount} trouvé${searchMatchCount > 1 ? 's' : ''}`
+                : '0'}
+            </span>
+          )}
+          <button
+            type="button"
+            className="inline-daily-search-close"
+            onClick={() => onCloseSearch?.()}
+            aria-label="Fermer la recherche"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -2800,6 +2910,32 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
   const [dailySearch, setDailySearch] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem('sfx_timeline_collapsed') === 'true'; } catch { return false; }
+  });
+  const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(() => new Set());
+  const [highlightedScene, setHighlightedScene] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCollapsedScenes(new Set());
+  }, [date]);
+
+  const toggleTimeline = () => {
+    setTimelineCollapsed(prev => {
+      const next = !prev;
+      try { localStorage.setItem('sfx_timeline_collapsed', String(next)); } catch {}
+      return next;
+    });
+  };
+
+  const toggleSceneCollapse = (sceneKey: string) => {
+    setCollapsedScenes(prev => {
+      const next = new Set(prev);
+      if (next.has(sceneKey)) next.delete(sceneKey);
+      else next.add(sceneKey);
+      return next;
+    });
+  };
 
   const handleOpenSearch = () => {
     setSearchExpanded(true);
@@ -2970,6 +3106,8 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
     interface SceneSpan {
       scene: string;
       cleanName: string;
+      displayName: string;
+      techCount: number;
       accent: string;
       minS: number;
       maxE: number;
@@ -3025,10 +3163,13 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
         }
 
         const clean = cleanSceneName(scene);
+        const display = formatDisplaySceneName(scene);
         const color = getSceneColor(clean);
         spans.push({
           scene,
           cleanName: clean,
+          displayName: display,
+          techCount: recs.length,
           accent: color.accent,
           minS: sMin,
           maxE: sMax,
@@ -3077,6 +3218,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
     const playheadPct = inBounds
       ? Math.max(0, Math.min(100, rawPct))
       : standbySide === 'start' ? 0 : 100;
+    const clampedBadgePct = Math.max(12, Math.min(88, playheadPct));
 
     // Fine 1-hour ruler graduations + major labeled ticks (every 2h or 3h)
     const stepHours = totalSpan > 14 * 60 ? 3 : 2;
@@ -3090,15 +3232,15 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
       const normH = Math.floor(normMin / 60);
       const isMajor = normH % stepHours === 0;
 
-      // Avoid colliding with left/right bound badges (08:30 / 06:03) or with the live playhead pill (only when isToday)
-      const farFromBounds = pct >= 14.5 && pct <= 85.5;
+      // Avoid colliding with left/right bound badges (08:30 / 01:30) or with the live playhead pill (only when isToday)
+      const farFromBounds = pct >= 16 && pct <= 84;
       const farFromPlayhead = !isToday
         ? true
         : inBounds
-          ? Math.abs(pct - playheadPct) >= 8.5
+          ? Math.abs(pct - clampedBadgePct) >= 14
           : standbySide === 'start'
-            ? pct >= 22
-            : pct <= 78;
+            ? pct >= 24
+            : pct <= 76;
 
       ticks.push({
         pct,
@@ -3109,8 +3251,8 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
       });
     }
 
-    const startOccluded = isToday && inBounds && playheadPct < 12.5;
-    const endOccluded = isToday && inBounds && playheadPct > 87.5;
+    const startOccluded = isToday && inBounds && clampedBadgePct < 22;
+    const endOccluded = isToday && inBounds && clampedBadgePct > 78;
 
     return {
       minStart,
@@ -3149,11 +3291,18 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
   return (
     <>
-      <div className="main-date-bar" style={{ marginBottom: 16 }}>
+      <div className="main-date-bar">
         <DailyDateBar
           records={records}
           date={date}
           onDateChange={_onDateChange}
+          searchOpen={searchExpanded}
+          searchValue={dailySearch}
+          searchMatchCount={searchMatchingEmployees.size}
+          onOpenSearch={handleOpenSearch}
+          onSearchChange={setDailySearch}
+          onCloseSearch={handleCloseSearch}
+          searchInputRef={searchInputRef}
         />
       </div>
       <div data-testid="panel-daily" className="modern-daily-panel">
@@ -3165,6 +3314,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
               return (
                 <>
                   <h1 className="modern-daily-date">
+                    {isTodayDate && <span className="modern-today-inline-dot" title="Aujourd'hui" aria-hidden="true" />}
                     {parts ? (
                       <>
                         <span className="modern-daily-weekday">{parts.dayName}</span>{' '}
@@ -3177,16 +3327,11 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                     )}
                   </h1>
                   <div className="modern-daily-meta-row">
-                    {isTodayDate && (
-                      <span className="modern-today-live-pill">
-                        <span className="modern-today-live-dot" />
-                        AUJOURD'HUI
-                      </span>
-                    )}
-                    <div className="modern-presence-chip" title="Techniciens présents sur cette journée">
+                    <div className="modern-presence-chip" title={`${uniqueTechs} techniciens présents sur cette journée`}>
                       <span className="modern-pulse-dot" />
                       <span className="modern-presence-count">{uniqueTechs}</span>
-                      <span className="modern-presence-label">présents</span>
+                      <span className="modern-presence-label modern-presence-label-full">présents</span>
+                      <span className="modern-presence-label modern-presence-label-short">prés.</span>
                     </div>
                     <button
                       type="button"
@@ -3197,7 +3342,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                     >
                       <IconDownload />
                       <span className="modern-btn-export-text-full">Exporter PDF</span>
-                      <span className="modern-btn-export-text-short">Export PDF</span>
+                      <span className="modern-btn-export-text-short">PDF</span>
                     </button>
                   </div>
                 </>
@@ -3206,116 +3351,146 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
           </div>
 
           {timelineData && (
-            <div className="daily-timecode-ruler" aria-label="Amplitude horaire de la journée">
-              <div className="timecode-scale-bar">
-                <span className={`tc-bound tc-bound-start ${timelineData.startOccluded ? 'is-occluded' : ''}`}>
-                  {timelineData.minLabel}
-                </span>
-
-                <div className="tc-ticks-area">
-                  {timelineData.ticks.map((t, idx) => (
-                    <div
-                      key={`${t.label}-${idx}`}
-                      className={`tc-tick-node ${t.isMajor ? 'is-major' : 'is-minor'}`}
-                      style={{ left: `${t.pct}%` }}
-                    >
-                      {t.showLabel && <span className="tc-tick-label">{t.label}</span>}
-                      <span className="tc-tick-mark" />
-                    </div>
-                  ))}
+            <div className={`daily-timecode-ruler ${timelineCollapsed ? 'is-collapsed' : ''}`} aria-label="Amplitude horaire de la journée">
+              <div className="tc-ruler-header">
+                <div className="tc-ruler-summary">
+                  <span className="tc-ruler-title">Amplitude</span>
+                  <span className="tc-ruler-range">{timelineData.minLabel}–{timelineData.maxLabel}</span>
+                  <span className="tc-ruler-count">· {timelineData.spans.length} scènes</span>
                 </div>
-
-                {/* Bulle de l'heure en direct (affichée uniquement sur la date d'aujourd'hui) */}
-                {timelineData.isToday && (
-                  <div
-                    className={`tc-playhead-badge ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
-                    style={
-                      timelineData.inBounds
-                        ? { left: `clamp(30px, ${timelineData.playheadPct}%, calc(100% - 30px))` }
-                        : undefined
-                    }
-                    title={
-                      timelineData.inBounds
-                        ? `Heure actuelle : ${timelineData.nowLabel}`
-                        : `Hors amplitude du jour (en veille) · ${timelineData.nowLabel}`
-                    }
-                  >
-                    <span className="tc-playhead-badge-dot" />
-                    <span className="tc-playhead-badge-time">{timelineData.nowLabel}</span>
-                  </div>
-                )}
-
-                <span className={`tc-bound tc-bound-end ${timelineData.endOccluded ? 'is-occluded' : ''}`}>
-                  {timelineData.maxLabel}
-                </span>
+                <button
+                  type="button"
+                  className="tc-collapse-btn"
+                  onClick={toggleTimeline}
+                  aria-expanded={!timelineCollapsed}
+                >
+                  {timelineCollapsed ? 'Afficher ▾' : 'Masquer ▴'}
+                </button>
               </div>
 
-              {/* Zone des pistes et du métrage pleine largeur */}
-              <div className="timecode-tracks-box">
-                {/* Lignes de repère verticales */}
-                {timelineData.ticks.filter((t) => t.showGrid).map((t, idx) => (
-                  <div
-                    key={`grid-${t.label}-${idx}`}
-                    className="tc-grid-line"
-                    style={{ left: `${t.pct}%` }}
-                    aria-hidden="true"
-                  />
-                ))}
+              {!timelineCollapsed && (
+                <>
+                  <div className="timecode-scale-bar">
+                    <span className={`tc-bound tc-bound-start ${timelineData.startOccluded ? 'is-occluded' : ''}`}>
+                      {timelineData.minLabel}
+                    </span>
 
-                {/* Bulles colorées par scène avec le nom intégré dedans */}
-                <div className="tc-tracks-stack">
-                  {timelineData.spans.map((sp) => (
-                    <div
-                      key={sp.scene}
-                      className="tc-track-row"
-                      onClick={() => {
-                        const el = document.querySelector(`[data-testid="scene-group-${sp.scene}"]`);
-                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                      title={`${sp.cleanName} : ${sp.startLabel} → ${sp.endLabel}`}
-                    >
-                      {sp.segments.map((seg, idx) => {
-                        const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
-                        const widthPct = Math.max(4, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
-                        const isActiveNow =
-                          timelineData.isToday &&
-                          timelineData.inBounds &&
-                          timelineData.effNow >= seg.start &&
-                          timelineData.effNow <= seg.end;
-                        return (
-                          <div
-                            key={idx}
-                            className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''}`}
-                            style={{
-                              left: `${leftPct}%`,
-                              width: `${widthPct}%`,
-                              '--tc-color': sp.accent,
-                            } as React.CSSProperties}
-                          >
-                            <span className="tc-segment-label">{sp.cleanName}</span>
-                          </div>
-                        );
-                      })}
+                    <div className="tc-ticks-area">
+                      {timelineData.ticks.map((t, idx) => (
+                        <div
+                          key={`${t.label}-${idx}`}
+                          className={`tc-tick-node ${t.isMajor ? 'is-major' : 'is-minor'}`}
+                          style={{ left: `${t.pct}%` }}
+                        >
+                          {t.showLabel && <span className="tc-tick-label">{t.label}</span>}
+                          <span className="tc-tick-mark" />
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
 
-                {/* Aiguille Live / Playhead (uniquement sur la journée d'aujourd'hui) */}
-                {timelineData.isToday && (
-                  <div
-                    className={`tc-playhead ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
-                    style={{ left: `${timelineData.playheadPct}%` }}
-                    title={
-                      timelineData.inBounds
-                        ? `Heure actuelle : ${timelineData.nowLabel}`
-                        : `Hors amplitude (en veille) : ${timelineData.nowLabel}`
-                    }
-                  >
-                    <div className="tc-playhead-head" />
-                    <div className="tc-playhead-line" />
+                    {/* Bulle de l'heure en direct (affichée uniquement sur la date d'aujourd'hui) */}
+                    {timelineData.isToday && (
+                      <div
+                        className={`tc-playhead-badge ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
+                        style={
+                          timelineData.inBounds
+                            ? { left: `clamp(30px, ${timelineData.playheadPct}%, calc(100% - 30px))` }
+                            : undefined
+                        }
+                        title={
+                          timelineData.inBounds
+                            ? `Heure actuelle : ${timelineData.nowLabel}`
+                            : `Hors amplitude du jour (en veille) · ${timelineData.nowLabel}`
+                        }
+                      >
+                        <span className="tc-playhead-badge-dot" />
+                        <span className="tc-playhead-badge-time">{timelineData.nowLabel}</span>
+                      </div>
+                    )}
+
+                    <span className={`tc-bound tc-bound-end ${timelineData.endOccluded ? 'is-occluded' : ''}`}>
+                      {timelineData.maxLabel}
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  {/* Zone des pistes et du métrage pleine largeur */}
+                  <div className="timecode-tracks-box">
+                    {/* Lignes de repère verticales */}
+                    {timelineData.ticks.filter((t) => t.showGrid).map((t, idx) => (
+                      <div
+                        key={`grid-${t.label}-${idx}`}
+                        className="tc-grid-line"
+                        style={{ left: `${t.pct}%` }}
+                        aria-hidden="true"
+                      />
+                    ))}
+
+                    {/* Bulles colorées par scène avec le nom intégré dedans */}
+                    <div className="tc-tracks-stack">
+                      {timelineData.spans.map((sp) => (
+                        <div
+                          key={sp.scene}
+                          className="tc-track-row"
+                          onClick={() => {
+                            if (collapsedScenes.has(sp.scene)) {
+                              toggleSceneCollapse(sp.scene);
+                            }
+                            setHighlightedScene(sp.scene);
+                            window.setTimeout(() => {
+                              setHighlightedScene(cur => (cur === sp.scene ? null : cur));
+                            }, 1500);
+                            const el = document.querySelector(`[data-testid="scene-group-${sp.scene}"]`);
+                            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                          title={`${sp.displayName} : ${sp.startLabel} → ${sp.endLabel} (${sp.techCount})`}
+                        >
+                          {sp.segments.map((seg, idx) => {
+                            const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
+                            const widthPct = Math.max(4, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
+                            const isActiveNow =
+                              timelineData.isToday &&
+                              timelineData.inBounds &&
+                              timelineData.effNow >= seg.start &&
+                              timelineData.effNow <= seg.end;
+                            return (
+                              <div
+                                key={idx}
+                                className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''}`}
+                                style={{
+                                  left: `${leftPct}%`,
+                                  width: `${widthPct}%`,
+                                  '--tc-color': sp.accent,
+                                } as React.CSSProperties}
+                              >
+                                <span className="tc-segment-label">{sp.displayName}</span>
+                                {idx === 0 && widthPct >= 20 && (
+                                  <span className="tc-segment-count">{sp.techCount}</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Aiguille Live / Playhead (uniquement sur la journée d'aujourd'hui) */}
+                    {timelineData.isToday && (
+                      <div
+                        className={`tc-playhead ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
+                        style={{ left: `${timelineData.playheadPct}%` }}
+                        title={
+                          timelineData.inBounds
+                            ? `Heure actuelle : ${timelineData.nowLabel}`
+                            : `Hors amplitude (en veille) : ${timelineData.nowLabel}`
+                        }
+                      >
+                        <div className="tc-playhead-head" />
+                        <div className="tc-playhead-line" />
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -3338,225 +3513,198 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
           <div className="daily-groups" data-testid="list-daily-scenes">
             {byScene.map(([scene, sceneRecords], sIndex) => {
               const scColor = getSceneColor(cleanSceneName(scene));
+              const displayScene = formatDisplaySceneName(scene);
+              const fmtMinClock = (m: number) => {
+                const norm = ((m % 1440) + 1440) % 1440;
+                return `${Math.floor(norm / 60).toString().padStart(2, '0')}:${(norm % 60).toString().padStart(2, '0')}`;
+              };
+              let sMin = Infinity;
+              let sMax = -Infinity;
+              for (const r of sceneRecords) {
+                const tStr = (r as PlanningRecord & { shiftTime?: string }).shiftTime || r.time;
+                const rng = parseRange(tStr);
+                if (!rng) continue;
+                const s = rng.start;
+                const e = rng.end <= s ? rng.end + 1440 : rng.end;
+                if (s < sMin) sMin = s;
+                if (e > sMax) sMax = e;
+              }
+              const sceneAmp = sMin < Infinity && sMax > -Infinity ? `${fmtMinClock(sMin)}–${fmtMinClock(sMax)}` : '';
+              const hasSearchMatchInScene = isSearching && sceneRecords.some(rec => {
+                const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
+                return searchMatchingEmployees.has(rawEmp);
+              });
+              const isCollapsed = collapsedScenes.has(scene) && !hasSearchMatchInScene;
+              const isJumpHighlighted = highlightedScene === scene;
+
               return (
                 <section
-                  className="modern-scene-card animate-fade-in"
+                  className={`modern-scene-card animate-fade-in ${isJumpHighlighted ? 'is-jump-highlight' : ''} ${isCollapsed ? 'is-collapsed' : ''}`}
                   key={scene}
                   data-testid={`scene-group-${scene}`}
                   style={{
-                    animationDelay: `${sIndex * 0.04}s`,
+                    animationDelay: `${sIndex * 0.03}s`,
                     '--scene-accent': scColor.accent
                   } as React.CSSProperties}
                 >
-                  <div
+                  <button
+                    type="button"
                     className="modern-scene-head"
                     data-testid={`scene-card-${scene}`}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleSceneCollapse(scene)}
                   >
                     <div className="modern-scene-info">
-                      <div className="modern-scene-name">
-                        <span
-                          style={{
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            background: scColor.accent,
-                            boxShadow: `0 0 8px ${scColor.accent}`,
-                            display: 'inline-block',
-                            flexShrink: 0,
-                          }}
-                          aria-hidden="true"
-                        />
-                        <span>{cleanSceneName(scene)}</span>
-                      </div>
-                      <div className="modern-scene-sub">
-                        {sceneRecords.length} technicien{sceneRecords.length > 1 ? 's' : ''}
+                      <span className="modern-scene-accent-bar" style={{ background: scColor.accent }} aria-hidden="true" />
+                      <div className="modern-scene-title-block">
+                        <div className="modern-scene-name">
+                          <span>{displayScene}</span>
+                        </div>
+                        {sceneAmp && (
+                          <div className="modern-scene-amplitude">{sceneAmp}</div>
+                        )}
                       </div>
                     </div>
-                    <span
-                      className="modern-scene-badge"
-                      style={{
-                        background: `${scColor.accent}20`,
-                        color: scColor.accent,
-                        borderColor: `${scColor.accent}40`
-                      }}
-                      aria-hidden="true"
-                    >
-                      {sceneRecords.length}
-                    </span>
-                  </div>
-                  <div className="compact-list-wrapper expanded">
-                    <div className="compact-list" data-testid={`scene-team-${scene}`}>
-                      {sceneRecords.map((rec, rIdx) => {
-                        const extRec = rec as PlanningRecord & { isFOVirtual?: boolean; assocScenes?: string[]; originalScene?: string; originalEmployeeName?: string };
-                        const isFOVirtual = extRec.isFOVirtual;
-                        const assocScenes = extRec.assocScenes;
-                        const originalScene = extRec.originalScene;
-                        const isFO = isTrainingScene(rec.scene) || isFOVirtual;
+                    <div className="modern-scene-head-right">
+                      <span
+                        className="modern-scene-badge"
+                        style={{
+                          background: `${scColor.accent}20`,
+                          color: scColor.accent,
+                          borderColor: `${scColor.accent}40`
+                        }}
+                      >
+                        {sceneRecords.length}
+                      </span>
+                      <span className={`modern-scene-chevron ${isCollapsed ? 'is-collapsed' : ''}`} aria-hidden="true">▾</span>
+                    </div>
+                  </button>
+                  {!isCollapsed && (
+                    <div className="compact-list-wrapper expanded">
+                      <div className="compact-list" data-testid={`scene-team-${scene}`}>
+                        {sceneRecords.map((rec, rIdx) => {
+                          const extRec = rec as PlanningRecord & { isFOVirtual?: boolean; assocScenes?: string[]; originalScene?: string; originalEmployeeName?: string };
+                          const isFOVirtual = extRec.isFOVirtual;
+                          const assocScenes = extRec.assocScenes;
+                          const originalScene = extRec.originalScene;
+                          const isFO = isTrainingScene(rec.scene) || isFOVirtual;
 
-                        const range = parseRange(rec.time);
-                        const isNight = range ? range.start >= 18 * 60 : false;
-                        const prevRange = rIdx > 0 ? parseRange(sceneRecords[rIdx - 1].time) : null;
-                        const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
-                        const showNightHeader = isNight && !prevIsNight && rIdx > 0;
+                          const range = parseRange(rec.time);
+                          const isNight = range ? range.start >= 18 * 60 : false;
+                          const prevRange = rIdx > 0 ? parseRange(sceneRecords[rIdx - 1].time) : null;
+                          const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
+                          const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
-                        const rawEmp = extRec.originalEmployeeName || rec.employee;
-                        const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
+                          const rawEmp = extRec.originalEmployeeName || rec.employee;
+                          const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
+                          const { last, first } = splitPrettyName(prettyName(rec.employee));
+                          const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
+                          const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
 
-                        return (
-                          <div key={`${rec.employee}-${rec.date}-${rec.time}-${rec.scene}`}>
-                            {showNightHeader && (
-                              <div className="night-shift-divider">
-                                <span>🌙 Équipe de nuit</span>
-                              </div>
-                            )}
-                            <div
-                              className={`compact-team-row ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
-                              data-testid={`scene-tech-${scene}-${rec.employee}`}
-                            >
-                              <div style={{ minWidth: 0 }}>
-                                <div className="team-name compact-name">
-                                  {isMatch && <span className="highlight-ping-dot" aria-hidden="true" />}
-                                  {isFOVirtual ? `🎓 ` : ''}{prettyName(rec.employee)}
+                          return (
+                            <div key={`${rec.employee}-${rec.date}-${rec.time}-${rec.scene}`}>
+                              {showNightHeader && (
+                                <div className="night-shift-divider">
+                                  <span>🌙 Équipe de nuit</span>
                                 </div>
-                                {isFOVirtual && originalScene && (
-                                  <div className="team-meta compact-meta">
-                                    <span style={{ color: 'var(--muted)' }}>En formation ({originalScene})</span>
+                              )}
+                              <div
+                                className={`compact-team-row is-clickable ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
+                                role="button"
+                                tabIndex={0}
+                                data-testid={`scene-tech-${scene}-${rec.employee}`}
+                                aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
+                                onClick={() => handleSelectEmployee(rawEmp)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleSelectEmployee(rawEmp);
+                                  }
+                                }}
+                              >
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="team-name compact-name">
+                                    {isMatch && <span className="highlight-ping-dot" aria-hidden="true" />}
+                                    {isFOVirtual ? `🎓 ` : ''}
+                                    <span className="tech-name-last">{last}</span>
+                                    {first && <span className="tech-name-first"> {first}</span>}
                                   </div>
-                                )}
-                              </div>
-                              <div className="compact-right-group">
-                                <div className="compact-role-cell">
-                                  {isFO ? (
-                                    <span
-                                      className="role-pill"
-                                      style={{
-                                        background: 'rgba(168, 85, 247, 0.16)',
-                                        color: '#c084fc',
-                                        borderColor: 'rgba(168, 85, 247, 0.4)',
-                                      }}
-                                      title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
-                                    >
-                                      🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
-                                    </span>
-                                  ) : rec.role ? (
-                                    <span
-                                      className="role-pill"
-                                      style={{
-                                        background: getRoleBadgeStyle(rec.role).bg,
-                                        color: getRoleBadgeStyle(rec.role).color,
-                                        borderColor: getRoleBadgeStyle(rec.role).border,
-                                      }}
-                                      title={rec.role}
-                                    >
-                                      {cleanRoleLabel(rec.role)}
-                                    </span>
-                                  ) : null}
+                                  {isFOVirtual && originalScene && (
+                                    <div className="team-meta compact-meta">
+                                      <span style={{ color: 'var(--muted)' }}>En formation ({originalScene})</span>
+                                    </div>
+                                  )}
                                 </div>
-                                <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
-                                  {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="btn-eye compact-eye"
-                                  data-testid={`btn-view-tech-${rec.employee}`}
-                                  onClick={() => handleSelectEmployee(extRec.originalEmployeeName || rec.employee)}
-                                >
-                                  <IconEye />
-                                </button>
+                                <div className="compact-right-group">
+                                  {showRolePill && (
+                                    <div className="compact-role-cell">
+                                      {isFO ? (
+                                        <span
+                                          className="role-pill"
+                                          style={{
+                                            background: 'rgba(168, 85, 247, 0.16)',
+                                            color: '#c084fc',
+                                            borderColor: 'rgba(168, 85, 247, 0.4)',
+                                          }}
+                                          title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
+                                        >
+                                          🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className="role-pill"
+                                          style={{
+                                            background: getRoleBadgeStyle(rec.role || '').bg,
+                                            color: getRoleBadgeStyle(rec.role || '').color,
+                                            borderColor: getRoleBadgeStyle(rec.role || '').border,
+                                          }}
+                                          title={rec.role}
+                                        >
+                                          {cleanedRole}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                  <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
+                                    {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
+                                  </span>
+                                  <span className="compact-row-chevron" aria-hidden="true">›</span>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </section>
               );
             })}
           </div>
         )}
-
-        {/* Capsule de recherche flottante en bas (style Apple Dynamic Island / Spotlight) */}
-        <div className="floating-search-dock">
-          <div
-            className={`floating-search-pill ${searchExpanded || isSearching ? 'is-expanded' : ''}`}
-            onClick={() => {
-              if (!searchExpanded) handleOpenSearch();
-            }}
-            role={!searchExpanded ? 'button' : undefined}
-            tabIndex={!searchExpanded ? 0 : undefined}
-            onKeyDown={(e) => {
-              if (!searchExpanded && (e.key === 'Enter' || e.key === ' ')) {
-                e.preventDefault();
-                handleOpenSearch();
-              }
-            }}
-          >
-            <div className="floating-search-icon" aria-hidden="true">
-              <IconSearch />
-            </div>
-
-            {!searchExpanded && !isSearching ? (
-              <span className="floating-search-label">Rechercher</span>
-            ) : (
-              <>
-                <input
-                  ref={searchInputRef}
-                  id="daily-technician-filter"
-                  name="daily_technician_query"
-                  type="text"
-                  inputMode="text"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="words"
-                  spellCheck={false}
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  data-dashlane-ignore="true"
-                  data-private="true"
-                  placeholder="Rechercher un technicien..."
-                  value={dailySearch}
-                  onChange={(e) => setDailySearch(e.target.value)}
-                  onBlur={() => {
-                    if (!dailySearch.trim()) {
-                      setSearchExpanded(false);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      handleCloseSearch();
-                    }
-                  }}
-                  className="floating-search-input"
-                />
-                {dailySearch && (
-                  <span className={searchMatchingEmployees.size > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
-                    {searchMatchingEmployees.size > 0
-                      ? `${searchMatchingEmployees.size} trouvé${searchMatchingEmployees.size > 1 ? 's' : ''}`
-                      : '0'}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="floating-search-close"
-                  onClick={handleCloseSearch}
-                  aria-label="Fermer la recherche"
-                >
-                  ✕
-                </button>
-              </>
-            )}
-          </div>
-        </div>
       </div>
     </>
   );
 }
 
-function DatePicker({ dates, date, records, onChange }: {
-  dates: string[]; date: string; records: PlanningRecord[]; onChange: (date: string) => void;
+function DatePicker({
+  dates,
+  date,
+  records,
+  onChange,
+  hasSearchTrigger,
+  searchActive,
+  searchValue,
+  onToggleSearch,
+}: {
+  dates: string[];
+  date: string;
+  records: PlanningRecord[];
+  onChange: (date: string) => void;
+  hasSearchTrigger?: boolean;
+  searchActive?: boolean;
+  searchValue?: string;
+  onToggleSearch?: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayIso = getTodayIso();
@@ -3647,6 +3795,24 @@ function DatePicker({ dates, date, records, onChange }: {
           );
         })}
       </div>
+
+      {hasSearchTrigger && onToggleSearch && (
+        <>
+          <div className="modern-date-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className={`modern-search-trigger ${searchActive ? 'is-active' : ''}`}
+            onClick={onToggleSearch}
+            title="Rechercher un technicien"
+            aria-label="Rechercher un technicien"
+            aria-expanded={searchActive}
+            data-testid="btn-daily-search"
+          >
+            <IconSearch />
+            {Boolean(searchValue?.trim()) && <span className="modern-search-trigger-dot" aria-hidden="true" />}
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -3837,14 +4003,6 @@ function IconDownload() {
     </svg>
   );
 }
-function IconEye() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
 
 function ScrollToTop() {
   const [visible, setVisible] = useState(false);
@@ -3857,29 +4015,14 @@ function ScrollToTop() {
   if (!visible) return null;
   return (
     <button
+      type="button"
+      className="scroll-to-top-btn"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      style={{
-        position: 'fixed',
-        bottom: 24,
-        right: 24,
-        width: 48,
-        height: 48,
-        borderRadius: '50%',
-        background: 'var(--accent)',
-        color: 'white',
-        border: 'none',
-        boxShadow: '0 4px 12px var(--shadow)',
-        fontSize: 24,
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 50,
-        opacity: 0.9
-      }}
       aria-label="Remonter en haut"
     >
-      ↑
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M18 15l-6-6-6 6" />
+      </svg>
     </button>
   );
 }
