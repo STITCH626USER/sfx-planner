@@ -4679,13 +4679,21 @@ interface SquadMemberDef {
   color: string;
 }
 
-const SQUAD_MEMBERS: SquadMemberDef[] = [
+const SQUAD_STORAGE_KEY = 'sfx_custom_squad_v1';
+
+const SQUAD_COLOR_PALETTE = [
+  '#38bdf8', '#f59e0b', '#10b981', '#a855f7', '#f43f5e', '#06b6d4',
+  '#ec4899', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#eab308',
+];
+
+const DEFAULT_SQUAD_MEMBERS: SquadMemberDef[] = [
   { id: 'al', name: 'Aurélien Leroy', short: 'Aurélien L.', tokens: ['leroy', 'aurelien'], color: '#38bdf8' },
   { id: 'ar', name: 'Alexandre ROUX', short: 'Alexandre R.', tokens: ['roux', 'alexandre'], color: '#f59e0b' },
   { id: 'dl', name: 'Damien LACOM', short: 'Damien L.', tokens: ['lacom', 'damien'], color: '#10b981' },
   { id: 'jms', name: 'Jean-Marc SCOLARI', short: 'Jean-Marc S.', tokens: ['scolari', 'jean', 'marc'], color: '#a855f7' },
   { id: 'ed', name: 'Erwan DESRUELS', short: 'Erwan D.', tokens: ['desruels', 'erwan'], color: '#f43f5e' },
   { id: 'ac', name: 'Alexandre CALMETTE', short: 'Alexandre C.', tokens: ['calmette', 'alexandre'], color: '#06b6d4' },
+  { id: 'mb', name: 'Morgane BERNAL', short: 'Morgane B.', tokens: ['bernal', 'morgane'], color: '#ec4899' },
 ];
 
 function normalizeTokens(str: string): string[] {
@@ -4697,6 +4705,45 @@ function normalizeTokens(str: string): string[] {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+}
+
+function buildSquadMember(rawName: string, existing: SquadMemberDef[]): SquadMemberDef {
+  const pretty = prettyName(rawName);
+  const { last, first } = splitPrettyName(pretty);
+  let displayName = first ? `${first} ${last}` : last;
+  let shortNameStr = first ? `${first} ${last.charAt(0).toUpperCase()}.` : last;
+
+  if (!first) {
+    const words = pretty.trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      const fPart = words.slice(0, -1).join(' ');
+      const lPart = words[words.length - 1];
+      const fTitle = fPart.charAt(0).toUpperCase() + fPart.slice(1).toLowerCase();
+      displayName = `${fTitle} ${lPart.toUpperCase()}`;
+      shortNameStr = `${fTitle} ${lPart.charAt(0).toUpperCase()}.`;
+    }
+  }
+
+  const tokens = normalizeTokens(pretty || rawName);
+  const baseId = `custom_${tokens.join('_') || Date.now()}`;
+  let id = baseId;
+  let suffix = 2;
+  while (existing.some(m => m.id === id)) {
+    id = `${baseId}_${suffix++}`;
+  }
+
+  const usedColors = new Set(existing.map(m => m.color));
+  const color =
+    SQUAD_COLOR_PALETTE.find(c => !usedColors.has(c)) ||
+    SQUAD_COLOR_PALETTE[existing.length % SQUAD_COLOR_PALETTE.length];
+
+  return {
+    id,
+    name: displayName,
+    short: shortNameStr,
+    tokens,
+    color,
+  };
 }
 
 function recordMatchesSquadMember(employeeRaw: string, member: SquadMemberDef): boolean {
@@ -4721,6 +4768,7 @@ function formatSquadSceneShort(sceneRaw: string): string {
   if (lower.includes('halloween')) return 'Halloween';
   if (lower.includes('castle')) return 'Castle';
   if (lower.includes('videopolis')) return 'Videopolis';
+  if (lower.includes('new year') || lower.includes('newyear')) return 'New Year Eve';
   return clean;
 }
 
@@ -4885,6 +4933,105 @@ function SquadMatrixModal({
   onToggleAdminBypass?: (newVal: boolean) => void;
 }) {
   const [selectedCell, setSelectedCell] = useState<{ techId: string; date: string } | null>(null);
+  const [members, setMembers] = useState<SquadMemberDef[]>(() => {
+    try {
+      const saved = localStorage.getItem(SQUAD_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Array.isArray(parsed) &&
+          parsed.every(
+            (m: any) =>
+              m &&
+              typeof m.id === 'string' &&
+              typeof m.name === 'string' &&
+              typeof m.short === 'string' &&
+              Array.isArray(m.tokens) &&
+              typeof m.color === 'string'
+          )
+        ) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return DEFAULT_SQUAD_MEMBERS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SQUAD_STORAGE_KEY, JSON.stringify(members));
+    } catch {}
+  }, [members]);
+
+  const [addQuery, setAddQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  const availableEmployees = useMemo(() => {
+    const empSet = new Set<string>();
+    for (const r of records) {
+      if (r.employee) empSet.add(r.employee);
+    }
+    return Array.from(empSet)
+      .filter(emp => !members.some(m => recordMatchesSquadMember(emp, m)))
+      .sort((a, b) => prettyName(a).localeCompare(prettyName(b), 'fr'));
+  }, [records, members]);
+
+  const suggestions = useMemo(() => {
+    const qTokens = normalizeTokens(addQuery);
+    if (qTokens.length === 0) return [];
+    return availableEmployees
+      .filter(emp => {
+        const hayTokens = normalizeTokens(`${emp} ${prettyName(emp)}`);
+        return qTokens.every(qt => hayTokens.some(ht => ht.includes(qt)));
+      })
+      .slice(0, 6);
+  }, [availableEmployees, addQuery]);
+
+  const handleAddEmployee = useCallback((empRaw: string) => {
+    setMembers(prev => {
+      if (prev.some(m => recordMatchesSquadMember(empRaw, m))) return prev;
+      return [...prev, buildSquadMember(empRaw, prev)];
+    });
+    setAddQuery('');
+    setDropdownOpen(false);
+  }, []);
+
+  const handleAddAction = useCallback(() => {
+    if (suggestions.length > 0) {
+      handleAddEmployee(suggestions[0]);
+      return;
+    }
+    const trimmed = addQuery.trim();
+    if (trimmed.length >= 2) {
+      const qTokens = normalizeTokens(trimmed);
+      if (qTokens.length > 0) {
+        setMembers(prev => {
+          const alreadyExists = prev.some(m => qTokens.every(t => m.tokens.includes(t)));
+          if (alreadyExists) return prev;
+          return [...prev, buildSquadMember(trimmed, prev)];
+        });
+      }
+      setAddQuery('');
+      setDropdownOpen(false);
+    }
+  }, [suggestions, addQuery, handleAddEmployee]);
+
+  const handleRemoveMember = useCallback((id: string) => {
+    setMembers(prev => prev.filter(m => m.id !== id));
+    setSelectedCell(cur => (cur?.techId === id ? null : cur));
+  }, []);
+
+  const handleResetDefault = useCallback(() => {
+    setMembers(DEFAULT_SQUAD_MEMBERS);
+    setSelectedCell(null);
+    setAddQuery('');
+    setDropdownOpen(false);
+  }, []);
+
+  const isCustomSquad = useMemo(() => {
+    if (members.length !== DEFAULT_SQUAD_MEMBERS.length) return true;
+    return members.some((m, idx) => m.id !== DEFAULT_SQUAD_MEMBERS[idx].id);
+  }, [members]);
 
   // Group all available dates into weeks
   const weeks = useMemo(() => {
@@ -4929,7 +5076,7 @@ function SquadMatrixModal({
 
     for (const r of records) {
       if (!r.date || r.time === 'OFF') continue;
-      const matchedMember = SQUAD_MEMBERS.find(m => recordMatchesSquadMember(r.employee, m));
+      const matchedMember = members.find(m => recordMatchesSquadMember(r.employee, m));
       if (!matchedMember) continue;
 
       if (!byDateTech.has(r.date)) {
@@ -4964,16 +5111,16 @@ function SquadMatrixModal({
     }
 
     return byDateTech;
-  }, [records]);
+  }, [records, members]);
 
-  // Helper to get scene counts on a given date among the 6 squad members
+  // Helper to get scene counts on a given date among squad members
   const getDayStats = useCallback((date: string) => {
     const dateMap = matrixData.get(date);
     const presentIds: string[] = [];
     const sceneToTechs = new Map<string, { sceneName: string; shortScene: string; techIds: string[] }>();
 
     if (dateMap) {
-      for (const m of SQUAD_MEMBERS) {
+      for (const m of members) {
         const cell = dateMap.get(m.id);
         if (cell) {
           presentIds.push(m.id);
@@ -5003,19 +5150,19 @@ function SquadMatrixModal({
       sharedScenes,
       maxSameScene,
     };
-  }, [matrixData]);
+  }, [matrixData, members]);
 
   // Compute selected cell detail data
   const selectedData = useMemo(() => {
     if (!selectedCell) return null;
     const { techId, date } = selectedCell;
-    const member = SQUAD_MEMBERS.find(m => m.id === techId);
+    const member = members.find(m => m.id === techId);
     if (!member) return null;
     const dateMap = matrixData.get(date);
     const cell = dateMap?.get(techId);
     if (!cell) return null;
 
-    const sameSceneMates = SQUAD_MEMBERS.filter(m => {
+    const sameSceneMates = members.filter(m => {
       if (m.id === techId) return false;
       const other = dateMap?.get(m.id);
       if (!other) return false;
@@ -5025,7 +5172,7 @@ function SquadMatrixModal({
       cell: dateMap!.get(m.id)!,
     }));
 
-    const otherSceneMates = SQUAD_MEMBERS.filter(m => {
+    const otherSceneMates = members.filter(m => {
       if (m.id === techId) return false;
       const other = dateMap?.get(m.id);
       if (!other) return false;
@@ -5035,7 +5182,7 @@ function SquadMatrixModal({
       cell: dateMap!.get(m.id)!,
     }));
 
-    const offMates = SQUAD_MEMBERS.filter(m => m.id !== techId && !dateMap?.has(m.id));
+    const offMates = members.filter(m => m.id !== techId && !dateMap?.has(m.id));
 
     return {
       member,
@@ -5045,12 +5192,14 @@ function SquadMatrixModal({
       otherSceneMates,
       offMates,
     };
-  }, [selectedCell, matrixData]);
+  }, [selectedCell, matrixData, members]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (selectedCell) {
+        if (dropdownOpen) {
+          setDropdownOpen(false);
+        } else if (selectedCell) {
           setSelectedCell(null);
         } else {
           onClose();
@@ -5059,7 +5208,7 @@ function SquadMatrixModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedCell, onClose]);
+  }, [dropdownOpen, selectedCell, onClose]);
 
   const todayIso = getTodayIso();
 
@@ -5155,6 +5304,113 @@ function SquadMatrixModal({
             </div>
           )}
 
+          {/* Search + Add Technician Toolbar */}
+          <div className="squad-add-bar">
+            <div className="squad-add-input-wrap">
+              <span className="squad-add-search-icon" aria-hidden="true">
+                <IconSearch />
+              </span>
+              <input
+                type="text"
+                className="squad-add-input"
+                placeholder="Ajouter un technicien (ex: Morgane)..."
+                value={addQuery}
+                onFocus={() => setDropdownOpen(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setDropdownOpen(false), 150);
+                }}
+                onChange={(e) => {
+                  setAddQuery(e.target.value);
+                  setDropdownOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddAction();
+                  } else if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setDropdownOpen(false);
+                  }
+                }}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                data-testid="squad-add-input"
+              />
+              {addQuery && (
+                <button
+                  type="button"
+                  className="squad-add-clear-btn"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setAddQuery('');
+                  }}
+                  aria-label="Effacer la saisie"
+                >
+                  ✕
+                </button>
+              )}
+              <button
+                type="button"
+                className="squad-add-btn"
+                disabled={!addQuery.trim() && suggestions.length === 0}
+                onClick={handleAddAction}
+                title="Ajouter ce technicien à l'escouade"
+                aria-label="Ajouter à l'escouade"
+                data-testid="squad-add-btn"
+              >
+                +
+              </button>
+            </div>
+
+            {isCustomSquad && (
+              <button
+                type="button"
+                className="squad-reset-btn"
+                onClick={handleResetDefault}
+                title="Revenir à la liste par défaut"
+                data-testid="squad-reset-btn"
+              >
+                ↺ Défaut
+              </button>
+            )}
+
+            {dropdownOpen && addQuery.trim().length > 0 && (
+              <div className="squad-add-dropdown" role="listbox">
+                {suggestions.length > 0 ? (
+                  suggestions.map(emp => (
+                    <button
+                      key={emp}
+                      type="button"
+                      className="squad-add-option"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleAddEmployee(emp);
+                      }}
+                    >
+                      <span className="squad-add-option-name">{prettyName(emp)}</span>
+                      <span className="squad-add-option-pill">+ Ajouter</span>
+                    </button>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    className="squad-add-option is-manual"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleAddAction();
+                    }}
+                  >
+                    <span className="squad-add-option-name">
+                      Ajouter « {addQuery.trim()} » manuellement
+                    </span>
+                    <span className="squad-add-option-pill">+</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Matrix Table */}
           <div className="squad-matrix-stage">
             <div className="squad-table-scroll">
@@ -5162,7 +5418,7 @@ function SquadMatrixModal({
                 <thead>
                   <tr>
                     <th className="squad-th-tech">
-                      <div>Techniciens (6)</div>
+                      <div>Techniciens ({members.length})</div>
                     </th>
                     {visibleDates.map(d => {
                       const { dayShort, ddmm } = formatShortDayHeader(d);
@@ -5171,6 +5427,7 @@ function SquadMatrixModal({
                       const sharedTitle = stats.sharedScenes
                         .map(([, info]) => `${info.sceneName} (${info.techIds.length})`)
                         .join(', ');
+                      const highThreshold = members.length > 0 ? Math.max(2, Math.ceil(members.length * 0.6)) : 999;
 
                       return (
                         <th
@@ -5182,8 +5439,8 @@ function SquadMatrixModal({
                             {isTodayCol && <span className="squad-today-dot" title="Aujourd'hui" />}
                           </div>
                           <div className="squad-th-badges">
-                            <span className={`squad-count-pill ${stats.presentCount >= 4 ? 'is-high' : ''}`}>
-                              {stats.presentCount}/6
+                            <span className={`squad-count-pill ${stats.presentCount >= highThreshold ? 'is-high' : ''}`}>
+                              {stats.presentCount}/{members.length}
                             </span>
                             {stats.sharedScenes.length > 0 && (
                               <span
@@ -5200,58 +5457,75 @@ function SquadMatrixModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {SQUAD_MEMBERS.map(member => {
-                    const workedInView = visibleDates.filter(d => matrixData.get(d)?.has(member.id)).length;
-                    return (
-                      <tr key={member.id}>
-                        <td className="squad-td-tech">
-                          <div className="squad-td-tech-inner">
-                            <span className="squad-tech-dot" style={{ background: member.color }} />
-                            <span className="squad-td-tech-name">{member.short}</span>
-                            <span className="squad-td-tech-days">{workedInView}j</span>
-                          </div>
-                        </td>
-                        {visibleDates.map(d => {
-                          const cell = matrixData.get(d)?.get(member.id);
-                          const isTodayCol = d === todayIso;
+                  {members.length === 0 ? (
+                    <tr>
+                      <td colSpan={visibleDates.length + 1} className="squad-empty-row">
+                        Aucun technicien sélectionné. Tapez un nom ci-dessus puis appuyez sur <strong>+</strong> pour composer votre escouade.
+                      </td>
+                    </tr>
+                  ) : (
+                    members.map(member => {
+                      const workedInView = visibleDates.filter(d => matrixData.get(d)?.has(member.id)).length;
+                      return (
+                        <tr key={member.id}>
+                          <td className="squad-td-tech">
+                            <div className="squad-td-tech-inner">
+                              <span className="squad-tech-dot" style={{ background: member.color }} />
+                              <span className="squad-td-tech-name">{member.short}</span>
+                              <span className="squad-td-tech-days">{workedInView}j</span>
+                              <button
+                                type="button"
+                                className="squad-remove-tech-btn"
+                                onClick={() => handleRemoveMember(member.id)}
+                                title={`Retirer ${member.name}`}
+                                aria-label={`Retirer ${member.name}`}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </td>
+                          {visibleDates.map(d => {
+                            const cell = matrixData.get(d)?.get(member.id);
+                            const isTodayCol = d === todayIso;
 
-                          if (!cell) {
+                            if (!cell) {
+                              return (
+                                <td
+                                  key={d}
+                                  className={`squad-td-cell is-off ${isTodayCol ? 'is-today' : ''}`}
+                                >
+                                  —
+                                </td>
+                              );
+                            }
+
+                            const stats = getDayStats(d);
+                            const sameSceneCount = stats.sceneToTechs.get(cell.sceneKey)?.techIds.length || 1;
+                            const isSharedScene = sameSceneCount >= 2;
+                            const scColor = getSceneColor(cell.primaryScene);
+
                             return (
                               <td
                                 key={d}
-                                className={`squad-td-cell is-off ${isTodayCol ? 'is-today' : ''}`}
+                                className={`squad-td-cell ${isTodayCol ? 'is-today' : ''}`}
+                                onClick={() => setSelectedCell({ techId: member.id, date: d })}
                               >
-                                —
+                                <button
+                                  type="button"
+                                  className={`squad-cell-pill ${isSharedScene ? 'is-shared' : 'is-single'}`}
+                                  style={{ '--cell-accent': scColor.accent } as React.CSSProperties}
+                                  title={`Cliquer pour voir le détail · ${member.name} (${cell.hours})`}
+                                >
+                                  {isSharedScene && <span className="squad-pin-icon" aria-hidden="true">📍</span>}
+                                  <span className="squad-cell-scene-text">{cell.shortScene}</span>
+                                </button>
                               </td>
                             );
-                          }
-
-                          const stats = getDayStats(d);
-                          const sameSceneCount = stats.sceneToTechs.get(cell.sceneKey)?.techIds.length || 1;
-                          const isSharedScene = sameSceneCount >= 2;
-                          const scColor = getSceneColor(cell.primaryScene);
-
-                          return (
-                            <td
-                              key={d}
-                              className={`squad-td-cell ${isTodayCol ? 'is-today' : ''}`}
-                              onClick={() => setSelectedCell({ techId: member.id, date: d })}
-                            >
-                              <button
-                                type="button"
-                                className={`squad-cell-pill ${isSharedScene ? 'is-shared' : 'is-single'}`}
-                                style={{ '--cell-accent': scColor.accent } as React.CSSProperties}
-                                title={`Cliquer pour voir le détail · ${member.name} (${cell.hours})`}
-                              >
-                                {isSharedScene && <span className="squad-pin-icon" aria-hidden="true">📍</span>}
-                                <span className="squad-cell-scene-text">{cell.shortScene}</span>
-                              </button>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
+                          })}
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
