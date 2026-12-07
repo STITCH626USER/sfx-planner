@@ -1400,7 +1400,7 @@ export default function App() {
           ) : records.length === 0 ? (
             <EmptyAllPanel />
           ) : tab === 'recherche' ? (
-            <RecherchePanel records={records} />
+            <RecherchePanel records={records} activeDate={dailyDate} />
           ) : (
             <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} />
           )}
@@ -1756,9 +1756,22 @@ function shortName(n: string): string {
   return name || n;
 }
 
-function RecherchePanel({ records }: { records: PlanningRecord[] }) {
+function getCompareSavedCount(): number {
+  try {
+    const saved = localStorage.getItem('sfx_compare_squad_v1');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed.length;
+    }
+  } catch {}
+  return 0;
+}
+
+function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; activeDate?: string }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [compareCount, setCompareCount] = useState<number>(() => getCompareSavedCount());
 
   const employees = useMemo(() => {
     const set = new Set<string>();
@@ -1828,6 +1841,48 @@ function RecherchePanel({ records }: { records: PlanningRecord[] }) {
           style={{ flex: 1, width: '100%' }}
         />
       </div>
+
+      <button
+        type="button"
+        className="btn-compare-plannings"
+        onClick={() => setShowCompareModal(true)}
+        data-testid="btn-compare-plannings"
+      >
+        <div className="btn-compare-left">
+          <div className="btn-compare-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+          <div className="btn-compare-text">
+            <div className="btn-compare-title">Croiser les plannings</div>
+            <div className="btn-compare-sub">Comparez plusieurs techniciens (jours & scènes communs)</div>
+          </div>
+        </div>
+        <div className="btn-compare-right">
+          {compareCount > 0 && (
+            <span className="btn-compare-count" title={`${compareCount} technicien(s) mémorisé(s)`}>
+              {compareCount}
+            </span>
+          )}
+          <span className="row-arrow"><IconChevron /></span>
+        </div>
+      </button>
+
+      {showCompareModal && (
+        <SquadMatrixModal
+          mode="compare"
+          records={records}
+          activeDate={activeDate || getTodayIso()}
+          onClose={() => {
+            setShowCompareModal(false);
+            setCompareCount(getCompareSavedCount());
+          }}
+        />
+      )}
 
       <div className="section-h">
         <div className="section-title">Techniciens</div>
@@ -4680,6 +4735,7 @@ interface SquadMemberDef {
 }
 
 const SQUAD_STORAGE_KEY = 'sfx_custom_squad_v1';
+const COMPARE_STORAGE_KEY = 'sfx_compare_squad_v1';
 
 const SQUAD_COLOR_PALETTE = [
   '#38bdf8', '#f59e0b', '#10b981', '#a855f7', '#f43f5e', '#06b6d4',
@@ -4921,6 +4977,7 @@ function SquadMatrixModal({
   records,
   activeDate,
   onClose,
+  mode = 'squad',
   isStandby,
   isAdminBypass,
   onToggleAdminBypass,
@@ -4928,14 +4985,18 @@ function SquadMatrixModal({
   records: PlanningRecord[];
   activeDate: string;
   onClose: () => void;
+  mode?: 'squad' | 'compare';
   isStandby?: boolean;
   isAdminBypass?: boolean;
   onToggleAdminBypass?: (newVal: boolean) => void;
 }) {
+  const isCompareMode = mode === 'compare';
+  const storageKey = isCompareMode ? COMPARE_STORAGE_KEY : SQUAD_STORAGE_KEY;
+
   const [selectedCell, setSelectedCell] = useState<{ techId: string; date: string } | null>(null);
   const [members, setMembers] = useState<SquadMemberDef[]>(() => {
     try {
-      const saved = localStorage.getItem(SQUAD_STORAGE_KEY);
+      const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (
@@ -4954,14 +5015,14 @@ function SquadMatrixModal({
         }
       }
     } catch {}
-    return DEFAULT_SQUAD_MEMBERS;
+    return isCompareMode ? [] : DEFAULT_SQUAD_MEMBERS;
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(SQUAD_STORAGE_KEY, JSON.stringify(members));
+      localStorage.setItem(storageKey, JSON.stringify(members));
     } catch {}
-  }, [members]);
+  }, [storageKey, members]);
 
   const [addQuery, setAddQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -4978,14 +5039,16 @@ function SquadMatrixModal({
 
   const suggestions = useMemo(() => {
     const qTokens = normalizeTokens(addQuery);
-    if (qTokens.length === 0) return [];
+    if (qTokens.length === 0) {
+      return isCompareMode && members.length === 0 ? availableEmployees.slice(0, 6) : [];
+    }
     return availableEmployees
       .filter(emp => {
         const hayTokens = normalizeTokens(`${emp} ${prettyName(emp)}`);
         return qTokens.every(qt => hayTokens.some(ht => ht.includes(qt)));
       })
       .slice(0, 6);
-  }, [availableEmployees, addQuery]);
+  }, [availableEmployees, addQuery, isCompareMode, members.length]);
 
   const handleAddEmployee = useCallback((empRaw: string) => {
     setMembers(prev => {
@@ -5022,16 +5085,17 @@ function SquadMatrixModal({
   }, []);
 
   const handleResetDefault = useCallback(() => {
-    setMembers(DEFAULT_SQUAD_MEMBERS);
+    setMembers(isCompareMode ? [] : DEFAULT_SQUAD_MEMBERS);
     setSelectedCell(null);
     setAddQuery('');
     setDropdownOpen(false);
-  }, []);
+  }, [isCompareMode]);
 
   const isCustomSquad = useMemo(() => {
+    if (isCompareMode) return members.length > 0;
     if (members.length !== DEFAULT_SQUAD_MEMBERS.length) return true;
     return members.some((m, idx) => m.id !== DEFAULT_SQUAD_MEMBERS[idx].id);
-  }, [members]);
+  }, [isCompareMode, members]);
 
   // Group all available dates into weeks
   const weeks = useMemo(() => {
@@ -5227,15 +5291,15 @@ function SquadMatrixModal({
         className="export-modal squad-matrix-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="Planning Escouade Spéciale"
+        aria-label={isCompareMode ? 'Croiser les plannings' : 'Planning Escouade Spéciale'}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
         <div className="export-head squad-modal-head">
           <div className="export-title" style={{ fontSize: 16 }}>
-            Planning Escouade Spéciale
+            {isCompareMode ? 'Croiser les plannings' : 'Planning Escouade Spéciale'}
           </div>
-          {onToggleAdminBypass && (isStandby || isAdminBypass) && (
+          {!isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) && (
             <button
               type="button"
               className="squad-admin-toggle-btn"
@@ -5368,14 +5432,14 @@ function SquadMatrixModal({
                 type="button"
                 className="squad-reset-btn"
                 onClick={handleResetDefault}
-                title="Revenir à la liste par défaut"
+                title={isCompareMode ? 'Vider la sélection' : 'Revenir à la liste par défaut'}
                 data-testid="squad-reset-btn"
               >
-                ↺ Défaut
+                {isCompareMode ? 'Vider' : '↺ Défaut'}
               </button>
             )}
 
-            {dropdownOpen && addQuery.trim().length > 0 && (
+            {dropdownOpen && (addQuery.trim().length > 0 || (isCompareMode && members.length === 0 && suggestions.length > 0)) && (
               <div className="squad-add-dropdown" role="listbox">
                 {suggestions.length > 0 ? (
                   suggestions.map(emp => (
@@ -5460,7 +5524,10 @@ function SquadMatrixModal({
                   {members.length === 0 ? (
                     <tr>
                       <td colSpan={visibleDates.length + 1} className="squad-empty-row">
-                        Aucun technicien sélectionné. Tapez un nom ci-dessus puis appuyez sur <strong>+</strong> pour composer votre escouade.
+                        {isCompareMode
+                          ? <>Ajoutez au moins 2 techniciens ci-dessus pour croiser leurs plannings et repérer vos jours &amp; scènes en commun.</>
+                          : <>Aucun technicien sélectionné. Tapez un nom ci-dessus puis appuyez sur <strong>+</strong> pour composer votre escouade.</>
+                        }
                       </td>
                     </tr>
                   ) : (
@@ -5598,7 +5665,9 @@ function SquadMatrixModal({
                   </div>
                   {selectedData.sameSceneMates.length === 0 ? (
                     <div className="squad-detail-empty">
-                      Aucun autre collègue de l'escouade sur cette scène ce jour-là.
+                      {isCompareMode
+                        ? "Aucun autre collègue sélectionné sur cette scène ce jour-là."
+                        : "Aucun autre collègue de l'escouade sur cette scène ce jour-là."}
                     </div>
                   ) : (
                     <div className="squad-detail-list">
