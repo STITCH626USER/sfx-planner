@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, getShiftLiveStatus, parseRange } from './lib/utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, type DailyWeatherSummary } from './lib/weather';
@@ -2013,13 +2013,22 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
 
         const isNightA = startA >= 18 * 60;
         const isNightB = startB >= 18 * 60;
+        const isMaintA = !isNightA && isCascadeMaintenanceShift(openScene.scene, (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time);
+        const isMaintB = !isNightB && isCascadeMaintenanceShift(openScene.scene, (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time);
 
-        if (isNightA !== isNightB) {
-          return isNightA ? 1 : -1;
+        const tierA = isNightA ? 2 : (isMaintA ? 0 : 1);
+        const tierB = isNightB ? 2 : (isMaintB ? 0 : 1);
+
+        if (tierA !== tierB) {
+          return tierA - tierB;
         }
 
-        if (startA !== startB) {
-          return startA - startB;
+        const timeDiff = compareShiftTimes(
+          (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
+          (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
+        );
+        if (timeDiff !== 0) {
+          return timeDiff;
         }
 
         return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
@@ -2720,7 +2729,14 @@ function SceneDetail({
                     if (isCascadeMaintenanceShift(scene, tStr)) return 0;
                     return 1;
                   };
-                  return tier(a) - tier(b);
+                  const tierDiff = tier(a) - tier(b);
+                  if (tierDiff !== 0) return tierDiff;
+                  const timeDiff = compareShiftTimes(
+                    (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
+                    (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
+                  );
+                  if (timeDiff !== 0) return timeDiff;
+                  return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
                 });
                 return sortedTeam.map((rec, rIdx) => {
                   const isFOVirtual = (rec as any).isFOVirtual;
@@ -2740,6 +2756,12 @@ function SceneDetail({
                   const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
                   const showMaintHeader = isMaint && !prevIsMaint;
                   const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
+                  const isNewShiftGroup =
+                    rIdx > 0 &&
+                    !showMaintHeader &&
+                    !showAfterMaintShowHeader &&
+                    !showNightHeader &&
+                    compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
 
                   const targetEmp = (rec as any).originalEmployeeName || rec.employee;
                   const { last, first } = splitPrettyName(prettyName(rec.employee));
@@ -2764,7 +2786,7 @@ function SceneDetail({
                         </div>
                       )}
                       <div
-                        className="compact-team-row is-clickable"
+                        className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''}`}
                         role="button"
                         tabIndex={0}
                         data-testid={`team-${rec.employee}`}
@@ -3088,7 +3110,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
     // Sort technicians inside each scene group:
     // 1. Cascade Maintenance (12:00-21:00) -> Day/Show (< 18:00) -> Night (>= 18:00)
-    // 2. Earliest start time to latest
+    // 2. Similar shift times grouped together (start time, then end time in 5-min buckets)
     // 3. Name alphabetical
     for (const [groupName, teamList] of groups.entries()) {
       teamList.sort((a, b) => {
@@ -3109,8 +3131,12 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
           return tierA - tierB;
         }
 
-        if (startA !== startB) {
-          return startA - startB; // Earliest to latest
+        const timeDiff = compareShiftTimes(
+          (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
+          (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
+        );
+        if (timeDiff !== 0) {
+          return timeDiff;
         }
 
         return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
@@ -3647,6 +3673,12 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                           const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
                           const showMaintHeader = isMaint && !prevIsMaint;
                           const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
+                          const isNewShiftGroup =
+                            rIdx > 0 &&
+                            !showMaintHeader &&
+                            !showAfterMaintShowHeader &&
+                            !showNightHeader &&
+                            compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
 
                           const rawEmp = extRec.originalEmployeeName || rec.employee;
                           const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
@@ -3672,7 +3704,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                                 </div>
                               )}
                               <div
-                                className={`compact-team-row is-clickable ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
+                                className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
                                 role="button"
                                 tabIndex={0}
                                 data-testid={`scene-tech-${scene}-${rec.employee}`}

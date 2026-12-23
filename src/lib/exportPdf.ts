@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PlanningRecord } from './parsePdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, dayInitials, cleanSceneName, formatDisplaySceneName, isCascadeMaintenanceShift, parseRange, cleanRoleLabel } from './utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, dayInitials, cleanSceneName, formatDisplaySceneName, isCascadeMaintenanceShift, compareShiftTimes, parseRange, cleanRoleLabel } from './utils';
 
 /* ─── Design Tokens (matches app CSS) ─── */
 const AMBER2:  [number,number,number] = [232, 130, 30];
@@ -755,9 +755,8 @@ export async function exportDayPdf(date: string, records: PlanningRecord[]): Pro
         const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
         const tDiff = tier(a.time) - tier(b.time);
         if (tDiff !== 0) return tDiff;
-        const rA = parseRange(a.time);
-        const rB = parseRange(b.time);
-        if (rA && rB && rA.start !== rB.start) return rA.start - rB.start;
+        const timeDiff = compareShiftTimes(a.time, b.time);
+        if (timeDiff !== 0) return timeDiff;
         return a.name.localeCompare(b.name, 'fr');
       })
     }));
@@ -1739,9 +1738,8 @@ export async function exportScenePdf(scene: string, records: PlanningRecord[]): 
       const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
       const tDiff = tier(a.time) - tier(b.time);
       if (tDiff !== 0) return tDiff;
-      const rA = parseRange(a.time);
-      const rB = parseRange(b.time);
-      if (rA && rB && rA.start !== rB.start) return rA.start - rB.start;
+      const timeDiff = compareShiftTimes(a.time, b.time);
+      if (timeDiff !== 0) return timeDiff;
       // Within the same time slot, place special roles (RegieSFX, Asst Coord, Lead, Secu...) before generic Tech
       const isGenericA = !a.role || a.role.toLowerCase() === 'tech';
       const isGenericB = !b.role || b.role.toLowerCase() === 'tech';

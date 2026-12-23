@@ -10720,3 +10720,12 @@ nav.seg button[aria-selected="true"] {
   color: #b45309;
   border-color: #fcd34d;
 }
+
+/* Subtle separator between distinct shift-time groups within a scene card */
+.compact-team-row.is-shift-group-start {
+  border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+:root[data-theme="light"] .compact-team-row.is-shift-group-start {
+  border-top-color: #cbd5e1 !important;
+}

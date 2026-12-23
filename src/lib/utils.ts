@@ -474,3 +474,32 @@ export function isCascadeMaintenanceShift(scene: string, timeStr: string): boole
   );
 }
 
+/**
+ * Returns 5-minute bucketed start/end minutes (handling overnight shifts) so
+ * Chronos +3min walking offsets (e.g. 17:00-02:00 and 17:00-02:03) group together.
+ */
+export function getShiftSortKey(timeStr: string): { startBucket: number; endBucket: number } | null {
+  const rng = parseRange(timeStr || '');
+  if (!rng) return null;
+  const start = rng.start;
+  let end = rng.end;
+  if (end <= start) end += 24 * 60;
+  return {
+    startBucket: Math.floor(start / 5) * 5,
+    endBucket: Math.floor(end / 5) * 5,
+  };
+}
+
+/**
+ * Compares two shift strings by start time then end time (in 5-minute buckets).
+ */
+export function compareShiftTimes(timeA: string, timeB: string): number {
+  const keyA = getShiftSortKey(timeA);
+  const keyB = getShiftSortKey(timeB);
+  if (!keyA && !keyB) return 0;
+  if (!keyA) return 1;
+  if (!keyB) return -1;
+  if (keyA.startBucket !== keyB.startBucket) return keyA.startBucket - keyB.startBucket;
+  return keyA.endBucket - keyB.endBucket;
+}
+
