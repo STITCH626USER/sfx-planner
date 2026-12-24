@@ -12246,116 +12246,186 @@ nav.seg button[aria-selected="true"] {
   --ui-time-boost: 1.18;
 }
 
-/* Live Text Scaling */
+/* Live Text Scaling with per-zone clamp(min, scaled, max) caps */
+/* 1. Vue Globale & Détail Scène */
+.modern-daily-date {
+  font-size: clamp(16px, calc(20px * var(--ui-scale, 1)), 25px) !important;
+}
+
 .modern-scene-name {
-  font-size: calc(19.5px * var(--ui-scale, 1)) !important;
+  font-size: clamp(16px, calc(19.5px * var(--ui-scale, 1)), 24px) !important;
 }
 
 .modern-scene-amplitude {
-  font-size: calc(11px * var(--ui-scale, 1)) !important;
+  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
 }
 
 .compact-name {
-  font-size: calc(13.5px * var(--ui-scale, 1)) !important;
+  font-size: clamp(11.5px, calc(13.5px * var(--ui-scale, 1)), 17.5px) !important;
 }
 
 .compact-team-row .time-pill {
-  font-size: calc(12px * var(--ui-scale, 1) * var(--ui-time-boost, 1)) !important;
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
 }
 
 .role-pill {
-  font-size: calc(10.5px * var(--ui-scale, 1)) !important;
-}
-
-.sidebar-scene-item {
-  font-size: calc(12.5px * var(--ui-scale, 1));
-}
-
-.tc-segment-label {
-  font-size: calc(11.5px * var(--ui-scale, 1)) !important;
-}
-
-.tc-segment-count {
-  font-size: calc(11px * var(--ui-scale, 1)) !important;
-}
-
-.modern-daily-date {
-  font-size: calc(20px * var(--ui-scale, 1)) !important;
-}
-
-.tc-ruler-title,
-.tc-ruler-range,
-.tc-ruler-count {
-  font-size: calc(11.5px * var(--ui-scale, 1)) !important;
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
 }
 
 .modern-presence-chip {
-  font-size: calc(12.5px * var(--ui-scale, 1)) !important;
+  font-size: clamp(10.5px, calc(12.5px * var(--ui-scale, 1)), 15px) !important;
 }
 
-.cal-scene-pill,
-.cal-time,
+/* 2. Zones étroites (Timeline & Sidebar) */
+.tc-ruler-title,
+.tc-ruler-range,
+.tc-ruler-count {
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 13.5px) !important;
+}
+
+.tc-segment-label {
+  font-size: clamp(9.5px, calc(11.5px * var(--ui-scale, 1)), 13.5px) !important;
+}
+
+.tc-segment-count {
+  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 13px) !important;
+}
+
+.sidebar-scene-item {
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 14.5px);
+}
+
+/* 3. Calendrier Individuel (EmployeeCalendarView) */
+.cal-unified-title {
+  font-size: clamp(15px, calc(18px * var(--ui-scale, 1)), 22px) !important;
+}
+
+.cal-unified-sub {
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 15px) !important;
+}
+
+.cal-unified-badge {
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px) !important;
+}
+
+.cal-week-pill {
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.cal-grid-th {
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+}
+
 .cal-day-num {
-  font-size: calc(12px * var(--ui-scale, 1)) !important;
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 18.5px) !important;
 }
 
-.day-card .day-scene,
-.day-card .day-meta {
-  font-size: calc(14px * var(--ui-scale, 1)) !important;
+.cal-day-month {
+  font-size: clamp(9px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
 }
 
+.cal-week-tag {
+  font-size: clamp(8.5px, calc(9.5px * var(--ui-scale, 1)), 11.5px) !important;
+}
+
+.cal-scene-pill .cal-scene-name {
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
+}
+
+.cal-off-tag {
+  font-size: clamp(8px, calc(9px * var(--ui-scale, 1)), 11.5px) !important;
+}
+
+.cal-off-text {
+  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.cal-popover-date {
+  font-size: clamp(14px, calc(16px * var(--ui-scale, 1)), 20px) !important;
+}
+
+.cal-popover-shift-banner .shift-time {
+  font-size: clamp(13px, calc(15px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 19px) !important;
+}
+
+@media (max-width: 639px) {
+  .cal-scene-pill .cal-scene-name {
+    font-size: clamp(9px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+  }
+  .cal-day-num {
+    font-size: clamp(11px, calc(13px * var(--ui-scale, 1)), 16px) !important;
+  }
+}
+
+:root[data-density="compact"] .cal-day-cell {
+  min-height: 68px !important;
+  padding: 5px 5px !important;
+}
+
+:root[data-density="relaxed"] .cal-day-cell {
+  min-height: 108px !important;
+  padding: 10px 9px !important;
+}
+
+/* 4. Planning Individuel (liste & fiche) */
 .row-title {
-  font-size: calc(16px * var(--ui-scale, 1)) !important;
+  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 20px) !important;
 }
 
 .row-meta {
-  font-size: calc(13px * var(--ui-scale, 1)) !important;
+  font-size: clamp(11px, calc(13px * var(--ui-scale, 1)), 15.5px) !important;
 }
 
 .employee-hero-name {
-  font-size: calc(22px * var(--ui-scale, 1)) !important;
+  font-size: clamp(19px, calc(22px * var(--ui-scale, 1)), 28px) !important;
 }
 
 .day-card .time-pill,
 .time-pill {
-  font-size: calc(14px * var(--ui-scale, 1) * var(--ui-time-boost, 1));
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 18.5px);
+}
+
+.day-card .day-scene,
+.day-card .day-meta {
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17.5px) !important;
 }
 
 .my-profile-label {
-  font-size: calc(14px * var(--ui-scale, 1));
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17px);
 }
 
 .my-profile-summary {
-  font-size: calc(12px * var(--ui-scale, 1));
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px);
 }
 
 .btn-compare-title {
-  font-size: calc(14.5px * var(--ui-scale, 1));
+  font-size: clamp(12.5px, calc(14.5px * var(--ui-scale, 1)), 17.5px);
 }
 
 .btn-compare-sub {
-  font-size: calc(11.5px * var(--ui-scale, 1));
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 13.5px);
 }
 
+/* 5. Shows & Météo + Escouade */
 .dlp-show-name {
-  font-size: calc(15.5px * var(--ui-scale, 1)) !important;
+  font-size: clamp(13px, calc(15.5px * var(--ui-scale, 1)), 19.5px) !important;
 }
 
 .dlp-time-badge {
-  font-size: calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)) !important;
+  font-size: clamp(10.5px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
 }
 
 .dlp-wind-val {
-  font-size: calc(16px * var(--ui-scale, 1));
+  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 19.5px);
 }
 
 .dlp-hour-temp {
-  font-size: calc(14px * var(--ui-scale, 1));
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 16.5px);
 }
 
 .squad-table td,
 .squad-table th {
-  font-size: calc(12px * var(--ui-scale, 1));
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px);
 }
 
 /* Enlarged Times Emphasis */
