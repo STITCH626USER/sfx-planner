@@ -3,7 +3,7 @@ import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
-import { showToast, useToasts, dismissToast, useMyProfile, isSameEmployee, useHistoryBack, useEscapeKey, useHorizontalSwipe } from './lib/ergo';
+import { showToast, useToasts, dismissToast, useMyProfile, isSameEmployee, useHistoryBack, useEscapeKey, useHorizontalSwipe, useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
@@ -740,6 +740,194 @@ function ToastHost() {
   );
 }
 
+function ReadabilityPanel({
+  prefs,
+  onUpdate,
+  onReset,
+  theme,
+  onSetTheme,
+  onClose,
+}: {
+  prefs: ReadabilityPrefs;
+  onUpdate: (patch: Partial<ReadabilityPrefs>) => void;
+  onReset: () => void;
+  theme: Theme;
+  onSetTheme: (t: Theme) => void;
+  onClose: () => void;
+}) {
+  useEscapeKey(true, onClose);
+  useHistoryBack(true, onClose);
+
+  const scalePct = Math.round(prefs.scale * 100);
+  const isDefault = isDefaultReadability(prefs);
+
+  const densities: Array<{ id: UiDensity; label: string }> = [
+    { id: 'compact', label: 'Compact' },
+    { id: 'normal', label: 'Normal' },
+    { id: 'relaxed', label: 'Aéré' },
+  ];
+
+  return (
+    <div
+      className="readability-backdrop"
+      data-testid="readability-overlay"
+      onClick={onClose}
+    >
+      <div
+        className="readability-panel animate-fade-in"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Réglages de lisibilité"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="readability-head">
+          <div className="readability-title">
+            <IconEye />
+            <span>Lisibilité</span>
+          </div>
+          <div className="readability-head-actions">
+            {!isDefault && (
+              <button
+                type="button"
+                className="readability-reset-btn"
+                onClick={onReset}
+                title="Réinitialiser les réglages de lisibilité"
+              >
+                ↺ Réinit.
+              </button>
+            )}
+            <button
+              type="button"
+              className="readability-close-btn"
+              onClick={onClose}
+              aria-label="Fermer le panneau de lisibilité"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* 1. Taille du texte */}
+        <div className="readability-section">
+          <div className="readability-section-row">
+            <span className="readability-label">Taille du texte</span>
+            <span className="readability-pct-badge" data-testid="readability-scale-val">{scalePct}%</span>
+          </div>
+          <div className="readability-scale-controls">
+            <button
+              type="button"
+              className="readability-step-btn"
+              aria-label="Réduire la taille du texte"
+              disabled={prefs.scale <= 0.85}
+              onClick={() => onUpdate({ scale: prefs.scale - 0.05 })}
+            >
+              A−
+            </button>
+            <input
+              type="range"
+              className="readability-slider"
+              min={85}
+              max={130}
+              step={5}
+              value={scalePct}
+              aria-label="Pourcentage de taille du texte"
+              onChange={(e) => onUpdate({ scale: Number(e.target.value) / 100 })}
+            />
+            <button
+              type="button"
+              className="readability-step-btn"
+              aria-label="Agrandir la taille du texte"
+              disabled={prefs.scale >= 1.3}
+              onClick={() => onUpdate({ scale: prefs.scale + 0.05 })}
+            >
+              A+
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Densité d'affichage */}
+        <div className="readability-section">
+          <span className="readability-label">Densité</span>
+          <div className="readability-seg" role="group" aria-label="Densité d'affichage">
+            {densities.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className={prefs.density === d.id ? 'active' : ''}
+                aria-pressed={prefs.density === d.id}
+                onClick={() => onUpdate({ density: d.id })}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Confort visuel */}
+        <div className="readability-section">
+          <span className="readability-label">Confort visuel</span>
+          <div className="readability-toggles">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.highContrast}
+              className={`readability-toggle-row ${prefs.highContrast ? 'is-on' : ''}`}
+              onClick={() => onUpdate({ highContrast: !prefs.highContrast })}
+            >
+              <div className="readability-toggle-text">
+                <strong>Contraste renforcé</strong>
+                <span>Texte plus franc et bordures nettes</span>
+              </div>
+              <span className="readability-switch" aria-hidden="true">
+                <span className="readability-switch-thumb" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.largeTimes}
+              className={`readability-toggle-row ${prefs.largeTimes ? 'is-on' : ''}`}
+              onClick={() => onUpdate({ largeTimes: !prefs.largeTimes })}
+            >
+              <div className="readability-toggle-text">
+                <strong>Horaires agrandis</strong>
+                <span>Met en avant les créneaux &amp; séances</span>
+              </div>
+              <span className="readability-switch" aria-hidden="true">
+                <span className="readability-switch-thumb" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4. Thème */}
+        <div className="readability-section">
+          <span className="readability-label">Thème</span>
+          <div className="readability-seg" role="group" aria-label="Thème de l'application">
+            <button
+              type="button"
+              className={theme === 'dark' ? 'active' : ''}
+              aria-pressed={theme === 'dark'}
+              onClick={() => onSetTheme('dark')}
+            >
+              <IconMoon /> Sombre
+            </button>
+            <button
+              type="button"
+              className={theme === 'light' ? 'active' : ''}
+              aria-pressed={theme === 'light'}
+              onClick={() => onSetTheme('light')}
+            >
+              <IconSun /> Clair
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
 
   const [standbyConfig, setStandbyConfig] = useState<StandbyConfig>(() => {
@@ -884,6 +1072,8 @@ export default function App() {
   const logoTapTimerRef = useRef<number | null>(null);
   const [previousTab, setPreviousTab] = useState<Tab>('daily');
   const [jumpSceneReq, setJumpSceneReq] = useState<{ scene: string; seq: number } | null>(null);
+  const [readability, updateReadability, resetReadability] = useReadability();
+  const [showReadability, setShowReadability] = useState(false);
 
   const sidebarDailyScenes = useMemo(() => {
     if (!dailyDate) return [];
@@ -1347,8 +1537,8 @@ export default function App() {
           </h1>
 
           <p className="apple-hero-p">
-            Importez vos exports Chronos en un clin d'œil. Visualisez les présences par show,
-            retrouvez les plannings individuels et exportez des feuilles de service A4 parfaites.
+            Importez votre planning PDF pour consulter vos équipes et horaires en un coup d'œil.{' '}
+            <strong>⚠️ Contrôle obligatoire sur votre UKG personnel</strong> — seul le planning officiel UKG fait foi.
           </p>
 
           {/* Large Apple Glass Dropzone */}
@@ -1561,6 +1751,18 @@ export default function App() {
                 <span>{sources.length} sem.</span>
               </button>
             )}
+            <button
+              type="button"
+              className={`btn-header-eye ${showReadability ? 'is-open' : ''}`}
+              onClick={() => setShowReadability(v => !v)}
+              title="Réglages de lisibilité (taille du texte, densité, contraste)"
+              aria-label="Réglages de lisibilité"
+              aria-expanded={showReadability}
+              data-testid="btn-readability"
+            >
+              <IconEye />
+              {!isDefaultReadability(readability) && <span className="eye-active-dot" aria-hidden="true" />}
+            </button>
             <button
               type="button"
               className="btn-header-theme"
@@ -1893,6 +2095,16 @@ export default function App() {
             <button className="pwa-btn-install" onClick={handleInstallClick}>Installer</button>
           </div>
         </div>
+      )}
+      {showReadability && (
+        <ReadabilityPanel
+          prefs={readability}
+          onUpdate={updateReadability}
+          onReset={resetReadability}
+          theme={theme}
+          onSetTheme={setTheme}
+          onClose={() => setShowReadability(false)}
+        />
       )}
       <ToastHost />
     </div>
@@ -4851,6 +5063,15 @@ function IconMoon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
+function IconEye() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   );
 }

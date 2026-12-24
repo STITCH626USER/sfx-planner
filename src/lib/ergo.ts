@@ -297,3 +297,114 @@ export function useHorizontalSwipe({
 
   return { onTouchStart, onTouchEnd };
 }
+
+/* ==========================================================================
+   READABILITY & DISPLAY COMFORT STORE (EYE PANEL)
+   ========================================================================== */
+
+export type UiDensity = 'compact' | 'normal' | 'relaxed';
+
+export interface ReadabilityPrefs {
+  scale: number; // 0.85 .. 1.30 (step 0.05)
+  density: UiDensity;
+  highContrast: boolean;
+  largeTimes: boolean;
+}
+
+const READABILITY_STORAGE_KEY = 'sfx_readability_v1';
+
+export const DEFAULT_READABILITY: ReadabilityPrefs = {
+  scale: 1,
+  density: 'normal',
+  highContrast: false,
+  largeTimes: false,
+};
+
+export function isDefaultReadability(p: ReadabilityPrefs): boolean {
+  return (
+    Math.abs(p.scale - 1) < 0.001 &&
+    p.density === 'normal' &&
+    !p.highContrast &&
+    !p.largeTimes
+  );
+}
+
+function clampScale(val: number): number {
+  const clamped = Math.max(0.85, Math.min(1.3, val));
+  return Math.round(clamped * 20) / 20;
+}
+
+export function applyReadabilityPrefs(prefs: ReadabilityPrefs) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.style.setProperty('--ui-scale', String(clampScale(prefs.scale)));
+  root.setAttribute('data-density', prefs.density);
+  root.setAttribute('data-contrast', prefs.highContrast ? 'high' : 'normal');
+  root.setAttribute('data-large-times', prefs.largeTimes ? 'true' : 'false');
+}
+
+let cachedReadability: ReadabilityPrefs | null = null;
+const readabilityListeners = new Set<(prefs: ReadabilityPrefs) => void>();
+
+function readReadability(): ReadabilityPrefs {
+  if (cachedReadability) return cachedReadability;
+  try {
+    const saved = localStorage.getItem(READABILITY_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const density: UiDensity =
+        parsed.density === 'compact' || parsed.density === 'relaxed' ? parsed.density : 'normal';
+      cachedReadability = {
+        scale: typeof parsed.scale === 'number' ? clampScale(parsed.scale) : 1,
+        density,
+        highContrast: Boolean(parsed.highContrast),
+        largeTimes: Boolean(parsed.largeTimes),
+      };
+      return cachedReadability;
+    }
+  } catch {}
+  cachedReadability = { ...DEFAULT_READABILITY };
+  return cachedReadability;
+}
+
+function writeReadability(next: ReadabilityPrefs) {
+  cachedReadability = next;
+  applyReadabilityPrefs(next);
+  try {
+    if (isDefaultReadability(next)) {
+      localStorage.removeItem(READABILITY_STORAGE_KEY);
+    } else {
+      localStorage.setItem(READABILITY_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {}
+  readabilityListeners.forEach(fn => fn(next));
+}
+
+export function useReadability(): [ReadabilityPrefs, (patch: Partial<ReadabilityPrefs>) => void, () => void] {
+  const [prefs, setPrefs] = useState<ReadabilityPrefs>(() => readReadability());
+
+  useEffect(() => {
+    applyReadabilityPrefs(readReadability());
+    readabilityListeners.add(setPrefs);
+    setPrefs(readReadability());
+    return () => {
+      readabilityListeners.delete(setPrefs);
+    };
+  }, []);
+
+  const update = useCallback((patch: Partial<ReadabilityPrefs>) => {
+    const cur = readReadability();
+    const next: ReadabilityPrefs = {
+      ...cur,
+      ...patch,
+      scale: patch.scale !== undefined ? clampScale(patch.scale) : cur.scale,
+    };
+    writeReadability(next);
+  }, []);
+
+  const reset = useCallback(() => {
+    writeReadability({ ...DEFAULT_READABILITY });
+  }, []);
+
+  return [prefs, update, reset];
+}
