@@ -169,7 +169,7 @@ function categorizeShow(name: string): { category: DlpShow['category']; cleanNam
   return { category: 'spectacle', cleanName };
 }
 
-export async function fetchDlpShows(): Promise<{
+export async function fetchDlpShows(forceRefresh = false): Promise<{
   shows: DlpShow[];
   parkHours: DlpParkHours;
   lastUpdated: string;
@@ -178,23 +178,25 @@ export async function fetchDlpShows(): Promise<{
 }> {
   const todayIso = getTodayIsoString();
 
-  // Check local cache
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (parsed.todayDate === todayIso && Date.now() - parsed.timestamp < CACHE_TTL) {
-        return {
-          shows: parsed.shows,
-          parkHours: parsed.parkHours || { disneyland: '09:30 - 23:00', adventureWorld: '09:30 - 21:00' },
-          lastUpdated: parsed.lastUpdated,
-          isOffline: false,
-          todayDate: todayIso
-        };
+  // Check local cache (skipped when user explicitly clicks refresh)
+  if (!forceRefresh) {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.todayDate === todayIso && Date.now() - parsed.timestamp < CACHE_TTL) {
+          return {
+            shows: parsed.shows,
+            parkHours: parsed.parkHours || { disneyland: '09:30 - 23:00', adventureWorld: '09:30 - 21:00' },
+            lastUpdated: parsed.lastUpdated,
+            isOffline: false,
+            todayDate: todayIso
+          };
+        }
       }
+    } catch {
+      // ignore local storage errors
     }
-  } catch {
-    // ignore local storage errors
   }
 
   try {

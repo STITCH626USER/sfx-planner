@@ -11265,3 +11265,408 @@ nav.seg button[aria-selected="true"] {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   SHOWS & WEATHER — WIND TELEMETRY (CONSTANT / GUSTS / COMPASS) & ERGONOMICS
+   ========================================================================== */
+
+.dlp-weather-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dlp-weather-top-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--fg);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.dlp-weather-top-sep {
+  color: var(--fg-dim);
+}
+
+.dlp-weather-top-wind {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.dlp-weather-top-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+:root[data-theme="light"] .dlp-weather-top-dir {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.dlp-weather-preview-pill {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .dlp-weather-preview-pill {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.dlp-weather-toggle-btn,
+.dlp-weather-live-reset {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fg-muted);
+  transition: all 0.15s ease;
+}
+
+.dlp-weather-toggle-btn:hover,
+.dlp-weather-live-reset:hover {
+  border-color: var(--amber);
+  color: var(--fg);
+}
+
+.dlp-weather-live-reset {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .dlp-weather-toggle-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .dlp-weather-live-reset {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.dlp-weather-expanded-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+/* Wind Telemetry Panel */
+.dlp-wind-panel {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--fg);
+  flex-wrap: wrap;
+}
+
+:root[data-theme="light"] .dlp-wind-panel {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.dlp-wind-panel.is-wind-moderate {
+  border-color: rgba(251, 191, 36, 0.48);
+}
+
+.dlp-wind-panel.is-wind-strong {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.18);
+}
+
+:root[data-theme="light"] .dlp-wind-panel.is-wind-strong {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+
+.dlp-wind-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 64px;
+}
+
+.dlp-wind-metric-dir {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  min-width: auto;
+}
+
+.dlp-wind-dir-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dlp-wind-label {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-dim);
+}
+
+.dlp-wind-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--fg);
+}
+
+.dlp-wind-val small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.dlp-wind-val-dir {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--fg);
+  line-height: 1.15;
+}
+
+.dlp-wind-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.dlp-wind-divider {
+  width: 1px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="light"] .dlp-wind-divider {
+  background: #e2e8f0;
+}
+
+.dlp-wind-compass {
+  width: 38px;
+  height: 38px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+:root[data-theme="light"] .dlp-wind-compass {
+  color: #0284c7;
+}
+
+.dlp-wind-panel.is-wind-moderate .dlp-wind-compass {
+  color: #fbbf24;
+}
+
+.dlp-wind-panel.is-wind-strong .dlp-wind-compass {
+  color: #f87171;
+}
+
+.is-wind-moderate {
+  color: #fbbf24 !important;
+}
+
+.is-wind-strong {
+  color: #f87171 !important;
+}
+
+:root[data-theme="light"] .is-wind-moderate {
+  color: #d97706 !important;
+}
+
+:root[data-theme="light"] .is-wind-strong {
+  color: #dc2626 !important;
+}
+
+/* Hourly Cards with Constant / Gusts / Direction */
+.dlp-hour-card {
+  flex: 0 0 80px;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+}
+
+.dlp-hour-card:hover {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="light"] .dlp-hour-card:hover {
+  background: #f8fafc;
+}
+
+.dlp-hour-card.is-selected {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  transform: translateY(-2px);
+  opacity: 1 !important;
+}
+
+:root[data-theme="light"] .dlp-hour-card.is-selected {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+
+.dlp-hour-wind-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5px;
+  margin-top: 2px;
+  padding-top: 4px;
+  width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+:root[data-theme="light"] .dlp-hour-wind-block {
+  border-top-color: #e2e8f0;
+}
+
+.dlp-hour-gust {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--fg-dim);
+}
+
+.dlp-hour-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+:root[data-theme="light"] .dlp-hour-dir {
+  color: #0369a1;
+}
+
+.dlp-hour-dir-arrow {
+  display: inline-block;
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+
+/* Compact Park Hours Bar */
+.dlp-park-hours-bar {
+  padding: 9px 16px;
+  background: rgba(0, 0, 0, 0.16);
+  border-bottom: 1px solid var(--line-light, rgba(255, 255, 255, 0.06));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:root[data-theme="light"] .dlp-park-hours-bar {
+  background: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+
+.dlp-park-hours-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+
+/* Showtime Past Dimming & Next Countdown */
+.dlp-time-badge.is-past {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.dlp-next-countdown {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .dlp-next-countdown {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+@media (max-width: 640px) {
+  .dlp-wind-panel {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+  }
+
+  .dlp-wind-divider {
+    height: 26px;
+  }
+
+  .dlp-wind-val {
+    font-size: 14.5px;
+  }
+
+  .dlp-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dlp-pill-group {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .dlp-filter-pill {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    text-align: center;
+  }
+}

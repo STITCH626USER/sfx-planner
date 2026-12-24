@@ -12,7 +12,10 @@ export interface HourlyWeather {
   weatherLabel: string;
   weatherIcon: string;
   pop: number; // Probability of precipitation (0-100%)
-  windSpeed: number; // km/h
+  windSpeed: number; // km/h (constant)
+  windGusts: number; // km/h (rafales)
+  windDirection: number; // meteorological degrees 0-359 (coming FROM)
+  windCardinal: string; // French cardinal (N, NE, SO, O...)
   isCurrentHour: boolean;
   isPast: boolean;
 }
@@ -23,12 +26,59 @@ export interface DailyWeatherSummary {
   currentLabel: string;
   currentIcon: string;
   currentWind: number;
+  currentGusts: number;
+  currentWindDir: number;
+  currentWindCardinal: string;
+  maxWindDay: number;
+  maxGustsDay: number;
   tempMin: number;
   tempMax: number;
   locationName: string; // "Disneyland Paris (Chessy)"
   hourly: HourlyWeather[];
   lastUpdated: string;
   isOffline: boolean;
+}
+
+const COMPASS_16 = [
+  'N', 'NNE', 'NE', 'ENE',
+  'E', 'ESE', 'SE', 'SSE',
+  'S', 'SSO', 'SO', 'OSO',
+  'O', 'ONO', 'NO', 'NNO',
+] as const;
+
+const COMPASS_FULL: Record<string, string> = {
+  N: 'Nord', NNE: 'Nord-Nord-Est', NE: 'Nord-Est', ENE: 'Est-Nord-Est',
+  E: 'Est', ESE: 'Est-Sud-Est', SE: 'Sud-Est', SSE: 'Sud-Sud-Est',
+  S: 'Sud', SSO: 'Sud-Sud-Ouest', SO: 'Sud-Ouest', OSO: 'Ouest-Sud-Ouest',
+  O: 'Ouest', ONO: 'Ouest-Nord-Ouest', NO: 'Nord-Ouest', NNO: 'Nord-Nord-Ouest',
+};
+
+export function formatWindDirection(deg: number): {
+  deg: number;
+  cardinal: string;
+  fullLabel: string;
+  blowDeg: number;
+  blowCardinal: string;
+} {
+  const norm = ((Math.round(deg) % 360) + 360) % 360;
+  const idx = Math.round(norm / 22.5) % 16;
+  const cardinal = COMPASS_16[idx];
+  const blowDeg = (norm + 180) % 360;
+  const blowIdx = Math.round(blowDeg / 22.5) % 16;
+  const blowCardinal = COMPASS_16[blowIdx];
+  return {
+    deg: norm,
+    cardinal,
+    fullLabel: COMPASS_FULL[cardinal] || cardinal,
+    blowDeg,
+    blowCardinal,
+  };
+}
+
+export function getWindSeverity(windSpeed: number, windGusts: number): 'calm' | 'moderate' | 'strong' {
+  if (windGusts >= 50 || windSpeed >= 35) return 'strong';
+  if (windGusts >= 35 || windSpeed >= 25) return 'moderate';
+  return 'calm';
 }
 
 const WMO_MAP: Record<number, { label: string; icon: string; dayIcon: string; nightIcon: string }> = {
@@ -63,7 +113,7 @@ export function getWeatherInfo(code: number, hour = 12): { label: string; icon: 
   };
 }
 
-const CACHE_KEY = 'dlp_weather_cache_v1';
+const CACHE_KEY = 'dlp_weather_cache_v2';
 const CACHE_TTL = 15 * 60 * 1000; // 15 mins
 
 // Fallback realistic weather generator for Chessy / Marne-la-Vallée based on date & current hour
@@ -82,6 +132,10 @@ function getFallbackWeather(): DailyWeatherSummary {
     const pop = h >= 14 && h <= 17 ? 20 : 5;
     const weatherCode = pop > 15 ? 2 : 1;
     const info = getWeatherInfo(weatherCode, h);
+    const windSpeed = 12 + (h % 5);
+    const windGusts = Math.round(windSpeed * 1.7 + (h % 4));
+    const windDir = (225 + (h - 8) * 3) % 360;
+    const dirInfo = formatWindDirection(windDir);
 
     hourly.push({
       timeStr: `${String(h).padStart(2, '0')}:00`,
@@ -91,7 +145,10 @@ function getFallbackWeather(): DailyWeatherSummary {
       weatherLabel: info.label,
       weatherIcon: info.icon,
       pop,
-      windSpeed: 12 + (h % 5),
+      windSpeed,
+      windGusts,
+      windDirection: dirInfo.deg,
+      windCardinal: dirInfo.cardinal,
       isCurrentHour: h === currentHour,
       isPast: h < currentHour,
     });
@@ -99,6 +156,9 @@ function getFallbackWeather(): DailyWeatherSummary {
 
   const currentInfo = getWeatherInfo(1, currentHour);
   const temps = hourly.map(item => item.temp);
+  const winds = hourly.map(item => item.windSpeed);
+  const gusts = hourly.map(item => item.windGusts);
+  const curDir = formatWindDirection(235);
 
   return {
     currentTemp: Math.round(baseTemp + Math.sin(((currentHour - 8) / 15) * Math.PI) * 7),
@@ -106,6 +166,11 @@ function getFallbackWeather(): DailyWeatherSummary {
     currentLabel: currentInfo.label,
     currentIcon: currentInfo.icon,
     currentWind: 14,
+    currentGusts: 26,
+    currentWindDir: curDir.deg,
+    currentWindCardinal: curDir.cardinal,
+    maxWindDay: Math.max(...winds),
+    maxGustsDay: Math.max(...gusts),
     tempMin: Math.min(...temps),
     tempMax: Math.max(...temps),
     locationName: 'Disneyland Paris · Chessy',
@@ -115,38 +180,40 @@ function getFallbackWeather(): DailyWeatherSummary {
   };
 }
 
-export async function fetchDlpWeather(): Promise<DailyWeatherSummary> {
+export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeatherSummary> {
   const now = new Date();
   const todayIso = now.toISOString().split('T')[0];
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
   const updatedStr = `${String(currentHour).padStart(2, '0')}:${String(currentMinute).padStart(2, '0')}`;
 
-  // 1. Check local cache
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Date.now() - parsed.timestamp < CACHE_TTL && parsed.date === todayIso) {
-        // Update isCurrentHour and isPast flags based on live currentHour
-        parsed.data.hourly = parsed.data.hourly.map((h: HourlyWeather) => {
-          const hVal = parseInt(h.timeStr.slice(0, 2), 10);
-          return {
-            ...h,
-            isCurrentHour: hVal === currentHour,
-            isPast: hVal < currentHour,
-          };
-        });
-        return parsed.data;
+  // 1. Check local cache (skipped when user explicitly clicks refresh)
+  if (!forceRefresh) {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Date.now() - parsed.timestamp < CACHE_TTL && parsed.date === todayIso) {
+          // Update isCurrentHour and isPast flags based on live currentHour
+          parsed.data.hourly = parsed.data.hourly.map((h: HourlyWeather) => {
+            const hVal = parseInt(h.timeStr.slice(0, 2), 10);
+            return {
+              ...h,
+              isCurrentHour: hVal === currentHour,
+              isPast: hVal < currentHour,
+            };
+          });
+          return parsed.data;
+        }
       }
+    } catch {
+      // Ignore localStorage parse errors
     }
-  } catch {
-    // Ignore localStorage parse errors
   }
 
   // 2. Fetch live data from Open-Meteo
   try {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&current=temperature_2m,weather_code,wind_speed_10m&timezone=Europe%2FParis&forecast_days=1';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis&forecast_days=1';
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -160,16 +227,21 @@ export async function fetchDlpWeather(): Promise<DailyWeatherSummary> {
     const weatherCodes: number[] = data.hourly.weather_code;
     const pops: number[] = data.hourly.precipitation_probability || [];
     const winds: number[] = data.hourly.wind_speed_10m || [];
+    const gustsArr: number[] = data.hourly.wind_gusts_10m || [];
+    const dirsArr: number[] = data.hourly.wind_direction_10m || [];
 
     const hourly: HourlyWeather[] = [];
     for (let i = 0; i < times.length; i++) {
       const iso = times[i];
       const hourPart = parseInt(iso.slice(11, 13), 10);
 
-      // We focus on park schedule hours: 08:00 to 23:00 (or all 24h)
+      // We focus on park schedule hours: 08:00 to 23:00
       if (hourPart >= 8 && hourPart <= 23) {
         const wCode = weatherCodes[i] ?? 0;
         const info = getWeatherInfo(wCode, hourPart);
+        const wSpeed = Math.round(winds[i] ?? 0);
+        const wGust = Math.round(gustsArr[i] ?? wSpeed);
+        const wDirInfo = formatWindDirection(dirsArr[i] ?? 0);
         hourly.push({
           timeStr: `${String(hourPart).padStart(2, '0')}:00`,
           fullIso: iso,
@@ -178,25 +250,44 @@ export async function fetchDlpWeather(): Promise<DailyWeatherSummary> {
           weatherLabel: info.label,
           weatherIcon: info.icon,
           pop: pops[i] ?? 0,
-          windSpeed: Math.round(winds[i] ?? 0),
+          windSpeed: wSpeed,
+          windGusts: Math.max(wGust, wSpeed),
+          windDirection: wDirInfo.deg,
+          windCardinal: wDirInfo.cardinal,
           isCurrentHour: hourPart === currentHour,
           isPast: hourPart < currentHour,
         });
       }
     }
 
-    const currentTemp = data.current ? Math.round(data.current.temperature_2m) : (hourly.find(h => h.isCurrentHour)?.temp ?? 18);
-    const currentCode = data.current ? data.current.weather_code : (hourly.find(h => h.isCurrentHour)?.weatherCode ?? 1);
-    const currentWind = data.current ? Math.round(data.current.wind_speed_10m) : 10;
+    const currentHourItem = hourly.find(h => h.isCurrentHour);
+    const currentTemp = data.current ? Math.round(data.current.temperature_2m) : (currentHourItem?.temp ?? 18);
+    const currentCode = data.current ? data.current.weather_code : (currentHourItem?.weatherCode ?? 1);
+    const currentWind = data.current ? Math.round(data.current.wind_speed_10m) : (currentHourItem?.windSpeed ?? 10);
+    const currentGustsRaw = data.current && data.current.wind_gusts_10m != null
+      ? Math.round(data.current.wind_gusts_10m)
+      : (currentHourItem?.windGusts ?? currentWind);
+    const currentGusts = Math.max(currentGustsRaw, currentWind);
+    const currentDirRaw = data.current && data.current.wind_direction_10m != null
+      ? data.current.wind_direction_10m
+      : (currentHourItem?.windDirection ?? 0);
+    const currentDirInfo = formatWindDirection(currentDirRaw);
     const currentInfo = getWeatherInfo(currentCode, currentHour);
 
     const temps = hourly.map(h => h.temp);
+    const windVals = hourly.map(h => h.windSpeed);
+    const gustVals = hourly.map(h => h.windGusts);
     const summary: DailyWeatherSummary = {
       currentTemp,
       currentCode,
       currentLabel: currentInfo.label,
       currentIcon: currentInfo.icon,
       currentWind,
+      currentGusts,
+      currentWindDir: currentDirInfo.deg,
+      currentWindCardinal: currentDirInfo.cardinal,
+      maxWindDay: Math.max(...windVals, currentWind),
+      maxGustsDay: Math.max(...gustVals, currentGusts),
       tempMin: Math.min(...temps),
       tempMax: Math.max(...temps),
       locationName: 'Disneyland Paris · Chessy',
