@@ -2139,25 +2139,33 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
         <p className="recherche-subtitle">Recherchez un technicien pour afficher son planning complet ou l'exporter en PDF.</p>
       </div>
 
-      <div className="search-wrap" role="search">
+      <form
+        className="search-wrap"
+        role="search"
+        autoComplete="off"
+        noValidate
+        onSubmit={(e) => e.preventDefault()}
+      >
         <span className="search-icon"><IconSearch /></span>
         <input
           ref={searchRef}
-          id="technician-search-filter"
-          name="technician_filter_query"
-          type="text"
-          inputMode="text"
+          id="search-q-indiv"
+          name="q"
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          role="searchbox"
           autoComplete="off"
           autoCorrect="off"
-          autoCapitalize="words"
+          autoCapitalize="none"
           spellCheck={false}
           data-lpignore="true"
           data-1p-ignore="true"
           data-bwignore="true"
-          data-form-type="other"
+          data-form-type="search"
           data-dashlane-ignore="true"
           data-private="true"
-          placeholder="Rechercher (ex: Tom)..."
+          placeholder="Rechercher..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -2167,7 +2175,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
             }
           }}
           data-testid="input-search"
-          aria-label="Rechercher un technicien"
+          aria-label="Rechercher"
           style={{ flex: 1, width: '100%' }}
         />
         {query && (
@@ -2183,7 +2191,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
             ✕
           </button>
         )}
-      </div>
+      </form>
 
       {pinnedEmployee && !query.trim() && (
         <div className="my-profile-card animate-fade-in" data-testid="card-my-profile">
@@ -3397,27 +3405,36 @@ function DailyDateBar({
         }}
       />
       {showSearchInput && onSearchChange && (
-        <div className="inline-daily-search-bar animate-fade-in">
+        <form
+          className="inline-daily-search-bar animate-fade-in"
+          role="search"
+          autoComplete="off"
+          noValidate
+          onSubmit={(e) => e.preventDefault()}
+        >
           <span className="inline-search-icon" aria-hidden="true">
             <IconSearch />
           </span>
           <input
             ref={searchInputRef}
-            id="daily-technician-filter"
-            name="daily_technician_query"
-            type="text"
-            inputMode="text"
+            id="search-q-daily"
+            name="q"
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            role="searchbox"
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="words"
+            autoCapitalize="none"
             spellCheck={false}
             data-lpignore="true"
             data-1p-ignore="true"
             data-bwignore="true"
-            data-form-type="other"
+            data-form-type="search"
             data-dashlane-ignore="true"
             data-private="true"
-            placeholder="Rechercher un technicien sur cette journée..."
+            placeholder="Rechercher sur cette journée..."
+            aria-label="Rechercher sur cette journée"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => {
@@ -3468,7 +3485,7 @@ function DailyDateBar({
           >
             ✕
           </button>
-        </div>
+        </form>
       )}
     </div>
   );
@@ -6096,14 +6113,29 @@ function SquadMatrixModal({
 
           {/* Search + Add Technician Toolbar */}
           <div className="squad-add-bar">
-            <div className="squad-add-input-wrap">
+            <form
+              className="squad-add-input-wrap"
+              role="search"
+              autoComplete="off"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAddAction();
+              }}
+            >
               <span className="squad-add-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>
               <input
-                type="text"
+                id="search-q-squad"
+                name="q"
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                role="searchbox"
                 className="squad-add-input"
-                placeholder="Ajouter un technicien (ex: Morgane)..."
+                placeholder="Rechercher à ajouter..."
+                aria-label="Rechercher à ajouter"
                 value={addQuery}
                 onFocus={() => setDropdownOpen(true)}
                 onBlur={() => {
@@ -6124,7 +6156,14 @@ function SquadMatrixModal({
                 }}
                 autoComplete="off"
                 autoCorrect="off"
+                autoCapitalize="none"
                 spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-dashlane-ignore="true"
+                data-form-type="search"
+                data-private="true"
                 data-testid="squad-add-input"
               />
               {addQuery && (
@@ -6151,7 +6190,7 @@ function SquadMatrixModal({
               >
                 +
               </button>
-            </div>
+            </form>
 
             {isCustomSquad && (
               <button

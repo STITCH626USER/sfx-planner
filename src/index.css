@@ -805,9 +805,24 @@ select:focus {
 .search-wrap input[type="search"]::-webkit-search-decoration,
 .search-wrap input[type="search"]::-webkit-search-cancel-button,
 .search-wrap input[type="search"]::-webkit-search-results-button,
-.search-wrap input[type="search"]::-webkit-search-results-decoration {
+.search-wrap input[type="search"]::-webkit-search-results-decoration,
+.inline-daily-search-input::-webkit-search-decoration,
+.inline-daily-search-input::-webkit-search-cancel-button,
+.inline-daily-search-input::-webkit-search-results-button,
+.inline-daily-search-input::-webkit-search-results-decoration,
+.squad-add-input::-webkit-search-decoration,
+.squad-add-input::-webkit-search-cancel-button,
+.squad-add-input::-webkit-search-results-button,
+.squad-add-input::-webkit-search-results-decoration {
   display: none;
   -webkit-appearance: none;
+}
+
+.inline-daily-search-input,
+.squad-add-input,
+.search-wrap input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .search-wrap .search-icon {
