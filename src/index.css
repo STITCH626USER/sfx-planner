@@ -13184,3 +13184,194 @@ nav.seg button[aria-selected="true"] {
   border-color: #f59e0b;
   color: #b45309;
 }
+
+/* 1-Tap Readability Presets */
+.readability-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.readability-presets button {
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fg-muted);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.readability-presets button:hover {
+  border-color: var(--amber);
+  color: var(--fg);
+}
+
+.readability-presets button.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .readability-presets button {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .readability-presets button.active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+/* Adaptive Multi-Platform PWA Install Popup */
+.pwa-install-popup {
+  position: fixed !important;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px)) !important;
+  left: 14px !important;
+  right: 14px !important;
+  max-width: 420px !important;
+  z-index: 1400 !important;
+  padding: 14px 15px 12px 15px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(245, 158, 11, 0.38) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55) !important;
+}
+
+@media (min-width: 1024px) {
+  .pwa-install-popup {
+    left: auto !important;
+    right: 24px !important;
+    bottom: 24px !important;
+    width: 390px !important;
+  }
+}
+
+.pwa-popup-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.pwa-platform-pill {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .pwa-platform-pill {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.pwa-banner-sub {
+  font-size: 12px;
+  color: var(--fg-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.pwa-popup-x {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.pwa-popup-x:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}
+
+.pwa-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:root[data-theme="light"] .pwa-steps-list {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.pwa-step-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.pwa-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:root[data-theme="light"] .pwa-step-num {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.pwa-popup-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  flex-wrap: wrap;
+}
+
+.pwa-btn-forever {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-size: 11.5px;
+  color: var(--fg-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.pwa-btn-forever:hover {
+  color: var(--fg);
+}

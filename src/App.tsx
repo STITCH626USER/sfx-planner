@@ -3,7 +3,13 @@ import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf, exportSquadPdf } from './lib/exportPdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
-import { showToast, useToasts, dismissToast, useMyProfile, isSameEmployee, useHistoryBack, useEscapeKey, useHorizontalSwipe, useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity } from './lib/ergo';
+import {
+  showToast, useToasts, dismissToast, useMyProfile, isSameEmployee,
+  useHistoryBack, useEscapeKey, useHorizontalSwipe,
+  useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity,
+  isInstalledPwa, markPwaInstalled, isPwaPromptSnoozed, snoozePwaPrompt,
+  dismissPwaPromptForever, detectInstallPlatform,
+} from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
@@ -809,6 +815,42 @@ function ReadabilityPanel({
     { id: 'relaxed', label: 'Aéré' },
   ];
 
+  const presets: Array<{
+    id: string;
+    label: string;
+    prefs: ReadabilityPrefs;
+    theme?: Theme;
+  }> = [
+    {
+      id: 'compact',
+      label: 'Compact',
+      prefs: { scale: 0.9, density: 'compact', highContrast: false, largeTimes: false },
+    },
+    {
+      id: 'standard',
+      label: 'Standard',
+      prefs: { scale: 1, density: 'normal', highContrast: false, largeTimes: false },
+    },
+    {
+      id: 'large',
+      label: 'Grand',
+      prefs: { scale: 1.2, density: 'relaxed', highContrast: false, largeTimes: true },
+    },
+    {
+      id: 'field',
+      label: 'Terrain ☀️',
+      prefs: { scale: 1.15, density: 'relaxed', highContrast: true, largeTimes: true },
+      theme: 'light',
+    },
+  ];
+
+  const isPresetActive = (p: (typeof presets)[number]) =>
+    Math.abs(prefs.scale - p.prefs.scale) < 0.001 &&
+    prefs.density === p.prefs.density &&
+    prefs.highContrast === p.prefs.highContrast &&
+    prefs.largeTimes === p.prefs.largeTimes &&
+    (!p.theme || theme === p.theme);
+
   return (
     <div
       className="readability-backdrop"
@@ -846,6 +888,30 @@ function ReadabilityPanel({
             >
               ✕
             </button>
+          </div>
+        </div>
+
+        {/* 0. Profils rapides en 1 tap */}
+        <div className="readability-section">
+          <span className="readability-label">Profils rapides</span>
+          <div className="readability-presets" role="group" aria-label="Profils rapides de lisibilité">
+            {presets.map((p) => {
+              const active = isPresetActive(p);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={active ? 'active' : ''}
+                  aria-pressed={active}
+                  onClick={() => {
+                    onUpdate(p.prefs);
+                    if (p.theme) onSetTheme(p.theme);
+                  }}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -964,6 +1030,145 @@ function ReadabilityPanel({
               <IconSun /> Clair
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IosShareGlyph() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: '-2px', margin: '0 2px' }} aria-hidden="true">
+      <path d="M12 3v12" />
+      <path d="m7 8 5-5 5 5" />
+      <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    </svg>
+  );
+}
+
+function PwaInstallPopup({
+  hasNativePrompt,
+  onInstall,
+  onLater,
+  onDismissForever,
+}: {
+  hasNativePrompt: boolean;
+  onInstall: () => void;
+  onLater: () => void;
+  onDismissForever: () => void;
+}) {
+  useEscapeKey(true, onLater);
+  const { platform, deviceLabel } = useMemo(() => detectInstallPlatform(), []);
+
+  return (
+    <div className="pwa-install-banner pwa-install-popup animate-slide-up" role="dialog" aria-label="Installer SFX Planner">
+      <div className="pwa-banner-content">
+        <img src="icon-192.png" alt="SFX Planner" className="pwa-banner-icon" />
+        <div className="pwa-banner-text">
+          <div className="pwa-popup-title-row">
+            <span className="pwa-banner-title">Installer SFX Planner</span>
+            <span className="pwa-platform-pill">{deviceLabel}</span>
+          </div>
+          <div className="pwa-banner-sub">
+            {hasNativePrompt
+              ? 'Accès direct en plein écran depuis votre écran d’accueil, sans barre de navigateur.'
+              : platform === 'mac-safari'
+                ? 'Gardez SFX Planner dans le Dock comme une vraie app.'
+                : 'Ajoutez SFX Planner pour y accéder en 1 tap.'}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="pwa-popup-x"
+          onClick={onLater}
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      {!hasNativePrompt && (
+        <ol className="pwa-steps-list">
+          {platform === 'ios-safari' && (
+            <>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">1</span>
+                <span>Touchez le bouton <strong>Partager</strong> <IosShareGlyph /> en bas de Safari</span>
+              </li>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">2</span>
+                <span>Choisissez <strong>« Sur l’écran d’accueil »</strong> puis <strong>Ajouter</strong></span>
+              </li>
+            </>
+          )}
+          {platform === 'ios-other' && (
+            <>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">1</span>
+                <span>Ouvrez ce lien dans <strong>Safari</strong> (ou touchez <strong>Partager</strong> <IosShareGlyph />)</span>
+              </li>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">2</span>
+                <span>Sélectionnez <strong>« Sur l’écran d’accueil »</strong> puis <strong>Ajouter</strong></span>
+              </li>
+            </>
+          )}
+          {platform === 'android' && (
+            <>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">1</span>
+                <span>Touchez le menu <strong>⋮</strong> en haut à droite du navigateur</span>
+              </li>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">2</span>
+                <span>Sélectionnez <strong>« Installer l’application »</strong> ou <strong>« Ajouter à l’écran d’accueil »</strong></span>
+              </li>
+            </>
+          )}
+          {platform === 'mac-safari' && (
+            <>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">1</span>
+                <span>Cliquez sur <strong>Fichier</strong> dans la barre de menu (ou <strong>Partager</strong> <IosShareGlyph />)</span>
+              </li>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">2</span>
+                <span>Choisissez <strong>« Ajouter au Dock »</strong></span>
+              </li>
+            </>
+          )}
+          {(platform === 'mac-other' || platform === 'windows') && (
+            <>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">1</span>
+                <span>Cliquez sur l’icône <strong>⊕ Installer</strong> à droite de la barre d’adresse</span>
+              </li>
+              <li className="pwa-step-item">
+                <span className="pwa-step-num">2</span>
+                <span>Ou ouvrez le menu <strong>⋮</strong> → <strong>« Installer SFX Planner »</strong></span>
+              </li>
+            </>
+          )}
+        </ol>
+      )}
+
+      <div className="pwa-banner-actions pwa-popup-actions">
+        <button type="button" className="pwa-btn-forever" onClick={onDismissForever}>
+          Ne plus afficher
+        </button>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <button type="button" className="pwa-btn-cancel" onClick={onLater}>
+            Plus tard
+          </button>
+          {hasNativePrompt ? (
+            <button type="button" className="pwa-btn-install" onClick={onInstall}>
+              Installer
+            </button>
+          ) : (
+            <button type="button" className="pwa-btn-install" onClick={onLater}>
+              Compris
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -1167,8 +1372,9 @@ export default function App() {
     }, 2200);
   }, []);
 
-  // PWA Installation state and hooks
+  // PWA Installation state and hooks (adaptive iPhone / Android / Mac / Windows)
   const [pwaPrompt, setPwaPrompt] = useState<any>(null);
+  const [alreadyInstalled, setAlreadyInstalled] = useState<boolean>(() => isInstalledPwa());
   const [showPwaBanner, setShowPwaBanner] = useState(false);
 
   useEffect(() => {
@@ -1179,38 +1385,65 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-
-    if (!isStandalone) {
-      const handleInstallPrompt = (e: any) => {
-        e.preventDefault();
-        setPwaPrompt(e);
-        const hasSeenPrompt = sessionStorage.getItem('sfx_pwa_prompt');
-        if (!hasSeenPrompt) {
-          setShowPwaBanner(true);
-          const timer = setTimeout(() => {
-            setShowPwaBanner(false);
-            sessionStorage.setItem('sfx_pwa_prompt', 'true');
-          }, 12000);
-          return () => clearTimeout(timer);
-        }
-      };
-      window.addEventListener('beforeinstallprompt', handleInstallPrompt);
-      return () => window.removeEventListener('beforeinstallprompt', handleInstallPrompt);
+    if (isInstalledPwa()) {
+      setAlreadyInstalled(true);
+      return;
     }
-  }, []);
+
+    const handleInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setPwaPrompt(e);
+    };
+
+    const handleAppInstalled = () => {
+      markPwaInstalled();
+      setAlreadyInstalled(true);
+      setPwaPrompt(null);
+      setShowPwaBanner(false);
+      showToast({ tone: 'success', message: 'SFX Planner est installé !' });
+    };
+
+    window.addEventListener('beforeinstallprompt', handleInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    let autoTimer: number | undefined;
+    if (!isPwaPromptSnoozed() && !(standbyConfig.standby && !adminBypass)) {
+      autoTimer = window.setTimeout(() => {
+        if (!isInstalledPwa() && !isPwaPromptSnoozed()) {
+          setShowPwaBanner(true);
+        }
+      }, 2500);
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+      if (autoTimer !== undefined) window.clearTimeout(autoTimer);
+    };
+  }, [standbyConfig.standby, adminBypass]);
 
   const handleInstallClick = () => {
     if (pwaPrompt) {
       pwaPrompt.prompt();
       pwaPrompt.userChoice.then((choice: any) => {
         if (choice.outcome === 'accepted') {
-          console.log('PWA installation accepted');
+          markPwaInstalled();
+          setAlreadyInstalled(true);
         }
         setPwaPrompt(null);
         setShowPwaBanner(false);
       });
     }
+  };
+
+  const handlePwaLater = () => {
+    snoozePwaPrompt(7);
+    setShowPwaBanner(false);
+  };
+
+  const handlePwaDismissForever = () => {
+    dismissPwaPromptForever();
+    setShowPwaBanner(false);
   };
 
 
@@ -1642,6 +1875,12 @@ export default function App() {
               <button onClick={() => setShowLegalMentions(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Mentions Légales</button>
               <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
               <button onClick={() => setShowBugModal(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Signaler un bug</button>
+              {!alreadyInstalled && (
+                <>
+                  <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
+                  <button onClick={() => setShowPwaBanner(true)} style={{ background: 'none', border: 'none', color: 'var(--amber)', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontWeight: 600 }}>Installer l’app</button>
+                </>
+              )}
             </div>
           </div>
         </main>
@@ -1721,6 +1960,15 @@ export default function App() {
             isStandby={standbyConfig.standby}
             isAdminBypass={adminBypass}
             onToggleAdminBypass={toggleAdminBypass}
+          />
+        )}
+
+        {showPwaBanner && !alreadyInstalled && (
+          <PwaInstallPopup
+            hasNativePrompt={Boolean(pwaPrompt)}
+            onInstall={handleInstallClick}
+            onLater={handlePwaLater}
+            onDismissForever={handlePwaDismissForever}
           />
         )}
 
@@ -1965,6 +2213,12 @@ export default function App() {
             <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={() => setShowBugModal(true)}>Signaler un bug</button>
+            {!alreadyInstalled && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button type="button" style={{ color: 'var(--amber)' }} onClick={() => setShowPwaBanner(true)}>Installer</button>
+              </>
+            )}
           </div>
         </div>
       </aside>
@@ -2017,6 +2271,12 @@ export default function App() {
               <button onClick={() => setShowLegalMentions(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Mentions Légales</button>
               <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
               <button onClick={() => setShowBugModal(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Signaler un bug</button>
+              {!alreadyInstalled && (
+                <>
+                  <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
+                  <button onClick={() => setShowPwaBanner(true)} style={{ background: 'none', border: 'none', color: 'var(--amber)', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontWeight: 600 }}>Installer l’app</button>
+                </>
+              )}
             </div>
           </div>
         </footer>
@@ -2119,24 +2379,13 @@ export default function App() {
         />
       )}
 
-      {showPwaBanner && (
-        <div className="pwa-install-banner animate-slide-up">
-          <div className="pwa-banner-content">
-            <img src="icon-192.png" alt="SFX Logo" className="pwa-banner-icon" />
-            <div className="pwa-banner-text">
-              <div className="pwa-banner-title" style={{ fontSize: '13px', lineHeight: '1.4' }}>
-                Installer SFX Planner sur votre écran d'accueil ?
-              </div>
-            </div>
-          </div>
-          <div className="pwa-banner-actions">
-            <button className="pwa-btn-cancel" onClick={() => {
-              setShowPwaBanner(false);
-              sessionStorage.setItem('sfx_pwa_prompt', 'true');
-            }}>Plus tard</button>
-            <button className="pwa-btn-install" onClick={handleInstallClick}>Installer</button>
-          </div>
-        </div>
+      {showPwaBanner && !alreadyInstalled && (
+        <PwaInstallPopup
+          hasNativePrompt={Boolean(pwaPrompt)}
+          onInstall={handleInstallClick}
+          onLater={handlePwaLater}
+          onDismissForever={handlePwaDismissForever}
+        />
       )}
       {showReadability && (
         <ReadabilityPanel

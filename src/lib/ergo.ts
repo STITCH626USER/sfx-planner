@@ -426,3 +426,94 @@ export function useReadability(): [ReadabilityPrefs, (patch: Partial<Readability
 
   return [prefs, update, reset];
 }
+
+/* ==========================================================================
+   ADAPTIVE PWA INSTALL HELPERS (iPhone, iPad, Android, Mac, Windows)
+   ========================================================================== */
+
+export type InstallPlatform = 'ios-safari' | 'ios-other' | 'android' | 'mac-safari' | 'mac-other' | 'windows';
+
+const PWA_INSTALLED_KEY = 'sfx_pwa_installed';
+const PWA_DISMISSED_KEY = 'sfx_pwa_dismissed';
+const PWA_SNOOZE_KEY = 'sfx_pwa_snooze_until';
+
+export function isInstalledPwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(PWA_INSTALLED_KEY) === 'true') return true;
+  } catch {}
+  try {
+    if (window.matchMedia('(display-mode: standalone)').matches) return true;
+    if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+    if (window.matchMedia('(display-mode: window-controls-overlay)').matches) return true;
+  } catch {}
+  if ((window.navigator as { standalone?: boolean }).standalone === true) return true;
+  if (typeof document !== 'undefined' && document.referrer.startsWith('android-app://')) return true;
+  return false;
+}
+
+export function markPwaInstalled(): void {
+  try {
+    localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+  } catch {}
+}
+
+export function isPwaPromptSnoozed(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    if (localStorage.getItem(PWA_DISMISSED_KEY) === 'permanent') return true;
+    const until = Number(localStorage.getItem(PWA_SNOOZE_KEY) || 0);
+    if (until > Date.now()) return true;
+  } catch {}
+  return false;
+}
+
+export function snoozePwaPrompt(days = 7): void {
+  try {
+    localStorage.setItem(PWA_SNOOZE_KEY, String(Date.now() + days * 24 * 60 * 60 * 1000));
+  } catch {}
+}
+
+export function dismissPwaPromptForever(): void {
+  try {
+    localStorage.setItem(PWA_DISMISSED_KEY, 'permanent');
+  } catch {}
+}
+
+export function detectInstallPlatform(): { platform: InstallPlatform; deviceLabel: string } {
+  if (typeof navigator === 'undefined') {
+    return { platform: 'windows', deviceLabel: 'Ordinateur' };
+  }
+  const ua = navigator.userAgent || '';
+  const platformStr = (navigator as { platform?: string }).platform || '';
+  const maxTouch = navigator.maxTouchPoints || 0;
+
+  const isIPhone = /iPhone|iPod/i.test(ua);
+  const isIPad = /iPad/i.test(ua) || (platformStr === 'MacIntel' && maxTouch > 1);
+  if (isIPhone || isIPad) {
+    const isOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|WhatsApp|FBAN|FBAV|Instagram|Line\/|GSA\//i.test(ua);
+    const isSafari = /Safari\//i.test(ua) && !isOtherBrowser;
+    return {
+      platform: isSafari ? 'ios-safari' : 'ios-other',
+      deviceLabel: isIPad ? 'iPad' : 'iPhone',
+    };
+  }
+
+  if (/Android/i.test(ua)) {
+    return { platform: 'android', deviceLabel: 'Android' };
+  }
+
+  if (/Macintosh|Mac OS X/i.test(ua)) {
+    const isOther = /Chrome|Chromium|Edg\/|Firefox|OPR\//i.test(ua);
+    const isSafari = /Safari\//i.test(ua) && !isOther;
+    return {
+      platform: isSafari ? 'mac-safari' : 'mac-other',
+      deviceLabel: 'Mac',
+    };
+  }
+
+  return {
+    platform: 'windows',
+    deviceLabel: /Windows/i.test(ua) ? 'Windows' : 'Ordinateur',
+  };
+}
