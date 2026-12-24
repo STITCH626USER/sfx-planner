@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap');
 
 /* SFX Planner — grandMA3 / DIN 1451 Show Control Aesthetic.
    A-to-Z complete interface redesign. Modern mobile-first layout. */
@@ -73,7 +73,7 @@
   /* Premium Physics & Font mappings — grandMA3 DIN 1451 Aesthetic */
   --font-display: 'Barlow Semi Condensed', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Barlow', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: 'Barlow', 'Barlow Semi Condensed', ui-sans-serif, system-ui, sans-serif;
   --font-time: 'Barlow Semi Condensed', sans-serif;
   --font-name: 'Barlow Semi Condensed', sans-serif;
   --spring-physics: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -5834,7 +5834,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .ma3-clock-time {
-  font-family: 'JetBrains Mono', 'Fira Code', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -5851,7 +5851,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .ma3-clock-tag {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 800;
   color: #f59e0b;
@@ -5944,7 +5944,7 @@ nav.seg button[aria-selected="true"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -5974,7 +5974,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .ma3-cue-timer {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
   color: var(--fg-muted);
@@ -6360,7 +6360,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-status-pill {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
   padding: 3px 8px;
@@ -6429,7 +6429,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-park-hours-val {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-weight: 600;
   color: var(--amber, #f59e0b);
 }
@@ -6458,7 +6458,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-time-badge {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
   padding: 2px 7px;
@@ -6721,7 +6721,7 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-hour-time {
-  font-family: 'JetBrains Mono', var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   color: var(--fg-muted);
@@ -12903,4 +12903,20 @@ nav.seg button[aria-selected="true"] {
 
 .readability-toggle-row.is-on .readability-switch-thumb {
   transform: translateX(16px);
+}
+
+/* Clean open-zero tabular numerals (no dotted zeros) */
+.time-pill,
+.modern-scene-amplitude,
+.ma3-clock-time,
+.tc-bound,
+.tc-playhead-badge-time,
+.tc-ruler-range,
+.dlp-time-badge,
+.dlp-hour-time,
+.dlp-wind-val,
+.dlp-next-countdown,
+.cal-popover-shift-banner .shift-time {
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-feature-settings: "tnum" 1, "lnum" 1, "zero" 0 !important;
 }
