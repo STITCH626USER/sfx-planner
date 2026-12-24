@@ -315,15 +315,33 @@ function DlpShowsPanel() {
                 <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
                 <span>Màj {lastUpdated || 'en cours…'}</span>
                 <span style={{ opacity: 0.55 }}>·</span>
-                <a
-                  href="https://themeparks.wiki"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.8 }}
-                >
-                  ThemeParks Wiki
-                </a>
-                {isOffline && <span style={{ color: 'var(--amber)', fontWeight: 700 }}>· Mode secours</span>}
+                <span>
+                  Shows :{' '}
+                  <a
+                    href="https://themeparks.wiki"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
+                  >
+                    ThemeParks Wiki
+                  </a>
+                </span>
+                <span style={{ opacity: 0.55 }}>·</span>
+                <span>
+                  Météo :{' '}
+                  <a
+                    href="https://open-meteo.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open-Meteo (modèles Météo-France AROME / ECMWF)"
+                    style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
+                  >
+                    Open-Meteo
+                  </a>
+                </span>
+                {(isOffline || weather?.isOffline) && (
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>· Mode secours</span>
+                )}
               </div>
             </div>
           </div>
