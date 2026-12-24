@@ -11740,8 +11740,26 @@ nav.seg button[aria-selected="true"] {
 }
 
 @media (max-width: 720px) {
+  .app-header-left {
+    flex: 1 1 auto !important;
+    min-width: 80px !important;
+    gap: 8px !important;
+  }
   .app-header-left .app-title-wrap {
-    display: none !important;
+    display: block !important;
+    min-width: 0 !important;
+  }
+  .app-header-left .app-title {
+    font-size: 14px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-header-left .app-title {
+    font-size: 12.5px !important;
   }
 }
 
