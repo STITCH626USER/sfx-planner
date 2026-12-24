@@ -3156,17 +3156,19 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
   }, [allWorkingForDate, records]);
 
   // Live clock for playhead needle
-  const [nowMinutes, setNowMinutes] = useState<number>(() => {
-    const n = new Date();
-    return n.getHours() * 60 + n.getMinutes();
-  });
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
-    const iv = setInterval(() => {
-      const n = new Date();
-      setNowMinutes(n.getHours() * 60 + n.getMinutes());
-    }, 30000);
-    return () => clearInterval(iv);
+    const updateNow = () => setNowMs(Date.now());
+    const iv = setInterval(updateNow, 30000);
+    const onVisibility = () => {
+      if (!document.hidden) updateNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const timelineData = useMemo(() => {
@@ -3259,37 +3261,29 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
     const totalSpan = maxEnd - minStart;
 
-    // Playhead calculation (active ONLY on today's date inside [minStart, maxEnd], or parked in discrete standby mode at the edge)
-    const todayStr = getTodayIso();
-    const isToday = date === todayStr;
+    // Playhead calculation (active ONLY when real current timestamp falls within [date + minStart, date + maxEnd])
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    let showPlayhead = false;
+    let effNow = -1;
+    let playheadPct = 0;
 
-    let effNow = nowMinutes;
-    let inBounds = false;
-    let standbySide: 'start' | 'end' | null = null;
+    if (dateMatch) {
+      const y = Number(dateMatch[1]);
+      const m = Number(dateMatch[2]);
+      const d = Number(dateMatch[3]);
+      const shiftStartMs = new Date(y, m - 1, d, 0, minStart, 0, 0).getTime();
+      const shiftEndMs = new Date(y, m - 1, d, 0, maxEnd, 0, 0).getTime();
 
-    if (nowMinutes >= minStart && nowMinutes <= maxEnd) {
-      effNow = nowMinutes;
-      inBounds = true;
-    } else if (nowMinutes + 1440 >= minStart && nowMinutes + 1440 <= maxEnd) {
-      effNow = nowMinutes + 1440;
-      inBounds = true;
-    } else {
-      inBounds = false;
-      // Between 05:00 AM and minStart -> parked at start (waiting for first shift)
-      // After maxEnd or late night before 05:00 AM (when there is no night crew) -> parked at end
-      if (nowMinutes >= 300 && nowMinutes < minStart) {
-        standbySide = 'start';
-        effNow = minStart;
-      } else {
-        standbySide = 'end';
-        effNow = maxEnd;
+      if (nowMs >= shiftStartMs && nowMs <= shiftEndMs) {
+        showPlayhead = true;
+        const dayStartDate = new Date(y, m - 1, d, 0, 0, 0, 0);
+        const nowDate = new Date(nowMs);
+        const dstDeltaMin = dayStartDate.getTimezoneOffset() - nowDate.getTimezoneOffset();
+        effNow = (nowMs - dayStartDate.getTime()) / 60_000 + dstDeltaMin;
+        playheadPct = Math.max(0, Math.min(100, ((effNow - minStart) / totalSpan) * 100));
       }
     }
 
-    const rawPct = ((effNow - minStart) / totalSpan) * 100;
-    const playheadPct = inBounds
-      ? Math.max(0, Math.min(100, rawPct))
-      : standbySide === 'start' ? 0 : 100;
     const clampedBadgePct = Math.max(12, Math.min(88, playheadPct));
 
     // Fine 1-hour ruler graduations + major labeled ticks (every 2h or 3h)
@@ -3304,15 +3298,9 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
       const normH = Math.floor(normMin / 60);
       const isMajor = normH % stepHours === 0;
 
-      // Avoid colliding with left/right bound badges (08:30 / 01:30) or with the live playhead pill (only when isToday)
+      // Avoid colliding with left/right bound badges (08:30 / 01:30) or with the live playhead pill (only when shown)
       const farFromBounds = pct >= 16 && pct <= 84;
-      const farFromPlayhead = !isToday
-        ? true
-        : inBounds
-          ? Math.abs(pct - clampedBadgePct) >= 14
-          : standbySide === 'start'
-            ? pct >= 24
-            : pct <= 76;
+      const farFromPlayhead = !showPlayhead || Math.abs(pct - clampedBadgePct) >= 14;
 
       ticks.push({
         pct,
@@ -3323,8 +3311,10 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
       });
     }
 
-    const startOccluded = isToday && inBounds && clampedBadgePct < 22;
-    const endOccluded = isToday && inBounds && clampedBadgePct > 78;
+    const startOccluded = showPlayhead && clampedBadgePct < 22;
+    const endOccluded = showPlayhead && clampedBadgePct > 78;
+    const nowDate = new Date(nowMs);
+    const nowLabel = `${nowDate.getHours().toString().padStart(2, '0')}:${nowDate.getMinutes().toString().padStart(2, '0')}`;
 
     return {
       minStart,
@@ -3334,16 +3324,14 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
       maxLabel: fmtMin(maxEnd),
       spans,
       ticks,
-      isToday,
-      inBounds,
-      standbySide,
+      showPlayhead,
       effNow,
       playheadPct,
       startOccluded,
       endOccluded,
-      nowLabel: fmtMin(nowMinutes),
+      nowLabel,
     };
-  }, [byScene, date, nowMinutes]);
+  }, [byScene, date, nowMs]);
 
 
 
@@ -3460,20 +3448,12 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                       ))}
                     </div>
 
-                    {/* Bulle de l'heure en direct (affichée uniquement sur la date d'aujourd'hui) */}
-                    {timelineData.isToday && (
+                    {/* Bulle de l'heure en direct (affichée uniquement sur la journée et la plage horaire actives) */}
+                    {timelineData.showPlayhead && (
                       <div
-                        className={`tc-playhead-badge ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
-                        style={
-                          timelineData.inBounds
-                            ? { left: `clamp(30px, ${timelineData.playheadPct}%, calc(100% - 30px))` }
-                            : undefined
-                        }
-                        title={
-                          timelineData.inBounds
-                            ? `Heure actuelle : ${timelineData.nowLabel}`
-                            : `Hors amplitude du jour (en veille) · ${timelineData.nowLabel}`
-                        }
+                        className="tc-playhead-badge is-live"
+                        style={{ left: `clamp(30px, ${timelineData.playheadPct}%, calc(100% - 30px))` }}
+                        title={`Heure actuelle : ${timelineData.nowLabel}`}
                       >
                         <span className="tc-playhead-badge-dot" />
                         <span className="tc-playhead-badge-time">{timelineData.nowLabel}</span>
@@ -3520,8 +3500,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                             const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
                             const widthPct = Math.max(4, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
                             const isActiveNow =
-                              timelineData.isToday &&
-                              timelineData.inBounds &&
+                              timelineData.showPlayhead &&
                               timelineData.effNow >= seg.start &&
                               timelineData.effNow <= seg.end;
                             return (
@@ -3545,16 +3524,12 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                       ))}
                     </div>
 
-                    {/* Aiguille Live / Playhead (uniquement sur la journée d'aujourd'hui) */}
-                    {timelineData.isToday && (
+                    {/* Aiguille Live / Playhead (uniquement sur la journée et la plage horaire actives) */}
+                    {timelineData.showPlayhead && (
                       <div
-                        className={`tc-playhead ${timelineData.inBounds ? 'is-live' : `is-standby is-standby-${timelineData.standbySide}`}`}
+                        className="tc-playhead is-live"
                         style={{ left: `${timelineData.playheadPct}%` }}
-                        title={
-                          timelineData.inBounds
-                            ? `Heure actuelle : ${timelineData.nowLabel}`
-                            : `Hors amplitude (en veille) : ${timelineData.nowLabel}`
-                        }
+                        title={`Heure actuelle : ${timelineData.nowLabel}`}
                       >
                         <div className="tc-playhead-head" />
                         <div className="tc-playhead-line" />
