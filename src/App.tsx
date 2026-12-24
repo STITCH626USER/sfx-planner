@@ -635,6 +635,9 @@ function DlpShowsPanel() {
               const countdown = !isRelache && !isEnded && show.nextTime
                 ? formatShowCountdown(show.nextTime, nowMin)
                 : null;
+              const venueMatch = show.name.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+              const showTitle = venueMatch ? venueMatch[1].trim() : show.name;
+              const showVenue = venueMatch ? venueMatch[2].trim() : '';
               return (
                 <div
                   key={show.id}
@@ -644,11 +647,16 @@ function DlpShowsPanel() {
                   <div className="dlp-show-card-header">
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="dlp-show-name" style={{ fontSize: 15.5 }}>{show.name}</span>
+                        <span className="dlp-show-name" style={{ fontSize: 15.5 }}>{showTitle}</span>
                         <span className={`dlp-park-badge ${show.park === 'Disneyland Park' ? 'park-dlp' : 'park-wds'}`}>
                           {show.park === 'Disneyland Park' ? 'Disneyland Park' : 'Adventure World'}
                         </span>
                       </div>
+                      {showVenue && (
+                        <div className="dlp-show-venue">
+                          <span aria-hidden="true">📍</span> {showVenue}
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>

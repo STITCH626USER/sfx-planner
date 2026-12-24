@@ -12501,6 +12501,21 @@ nav.seg button[aria-selected="true"] {
   font-size: clamp(13px, calc(15.5px * var(--ui-scale, 1)), 19.5px) !important;
 }
 
+.dlp-show-venue {
+  margin-top: 3px;
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px);
+  font-weight: 500;
+  color: var(--fg-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.25;
+}
+
+:root[data-theme="light"] .dlp-show-venue {
+  color: #475569;
+}
+
 .dlp-showtimes-label {
   font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px) !important;
 }
