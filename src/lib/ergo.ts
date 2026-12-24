@@ -378,6 +378,7 @@ function readReadability(): ReadabilityPrefs {
         largeTimes: Boolean(parsed.largeTimes),
       };
       localStorage.setItem(READABILITY_STORAGE_KEY, JSON.stringify(cachedReadability));
+      localStorage.removeItem(LEGACY_READABILITY_KEY);
       return cachedReadability;
     }
   } catch {}
@@ -389,6 +390,7 @@ function writeReadability(next: ReadabilityPrefs) {
   cachedReadability = next;
   applyReadabilityPrefs(next);
   try {
+    localStorage.removeItem(LEGACY_READABILITY_KEY);
     if (isDefaultReadability(next)) {
       localStorage.removeItem(READABILITY_STORAGE_KEY);
     } else {

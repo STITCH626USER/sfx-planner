@@ -4,7 +4,7 @@ import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf, exportSquadPdf } from './lib/exportPdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
 import {
-  showToast, useToasts, dismissToast, useMyProfile, isSameEmployee,
+  showToast, useToasts, dismissToast, useMyProfile, setMyProfileGlobal, isSameEmployee,
   useHistoryBack, useEscapeKey, useHorizontalSwipe,
   useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity,
   isInstalledPwa, markPwaInstalled, isPwaPromptSnoozed, snoozePwaPrompt,
@@ -806,8 +806,9 @@ function ReadabilityPanel({
   useEscapeKey(true, onClose);
   useHistoryBack(true, onClose);
 
+  const themeBeforeFieldRef = useRef<Theme | null>(null);
   const scalePct = Math.round(prefs.scale * 100);
-  const isDefault = isDefaultReadability(prefs);
+  const isDefault = isDefaultReadability(prefs) && theme === 'dark';
 
   const densities: Array<{ id: UiDensity; label: string }> = [
     { id: 'compact', label: 'Compact' },
@@ -874,7 +875,10 @@ function ReadabilityPanel({
               <button
                 type="button"
                 className="readability-reset-btn"
-                onClick={onReset}
+                onClick={() => {
+                  themeBeforeFieldRef.current = null;
+                  onReset();
+                }}
                 title="Réinitialiser les réglages de lisibilité"
               >
                 ↺ Réinit.
@@ -905,7 +909,15 @@ function ReadabilityPanel({
                   aria-pressed={active}
                   onClick={() => {
                     onUpdate(p.prefs);
-                    if (p.theme) onSetTheme(p.theme);
+                    if (p.id === 'field') {
+                      if (themeBeforeFieldRef.current === null) {
+                        themeBeforeFieldRef.current = theme;
+                      }
+                      onSetTheme('light');
+                    } else if (themeBeforeFieldRef.current !== null) {
+                      onSetTheme(themeBeforeFieldRef.current);
+                      themeBeforeFieldRef.current = null;
+                    }
                   }}
                 >
                   {p.label}
@@ -1017,7 +1029,10 @@ function ReadabilityPanel({
               type="button"
               className={theme === 'dark' ? 'active' : ''}
               aria-pressed={theme === 'dark'}
-              onClick={() => onSetTheme('dark')}
+              onClick={() => {
+                themeBeforeFieldRef.current = null;
+                onSetTheme('dark');
+              }}
             >
               <IconMoon /> Sombre
             </button>
@@ -1025,7 +1040,10 @@ function ReadabilityPanel({
               type="button"
               className={theme === 'light' ? 'active' : ''}
               aria-pressed={theme === 'light'}
-              onClick={() => onSetTheme('light')}
+              onClick={() => {
+                themeBeforeFieldRef.current = null;
+                onSetTheme('light');
+              }}
             >
               <IconSun /> Clair
             </button>
@@ -1311,6 +1329,7 @@ export default function App() {
   const [dailyDate, setDailyDate] = useState<string>('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetIncludePrefs, setResetIncludePrefs] = useState(false);
   const [showLegalMentions, setShowLegalMentions] = useState(false);
   const [showBugModal, setShowBugModal] = useState(false);
   const [showSquadPinModal, setShowSquadPinModal] = useState(false);
@@ -1587,10 +1606,42 @@ export default function App() {
     }
   }, [sources, records]);
 
-  const resetAll = useCallback(() => {
+  const resetAll = useCallback((includePrefs = false) => {
+    try {
+      localStorage.removeItem('sfx_records');
+      localStorage.removeItem('sfx_sources');
+    } catch { }
     setRecords([]);
     setSources([]);
-  }, []);
+    setDailyDate('');
+    setTab('daily');
+    setPreviousTab('daily');
+    setShowSourcesDrawer(false);
+    setError(null);
+    setErrorHint(null);
+    setJumpSceneReq(null);
+    if (fileRef.current) fileRef.current.value = '';
+    if (includePrefs) {
+      resetReadability();
+      setTheme('dark');
+      setMyProfileGlobal(null);
+      try {
+        [
+          'sfx_compare_squad_v1',
+          'sfx_indiv_view',
+          'sfx_timeline_collapsed',
+          'sfx_dlp_weather_collapsed',
+          'sfx_pwa_snooze_until',
+          'sfx_pwa_dismissed',
+        ].forEach(k => localStorage.removeItem(k));
+      } catch { }
+    }
+    showToast({
+      tone: 'info',
+      message: includePrefs ? 'Application et réglages réinitialisés' : 'Plannings effacés',
+      durationMs: 2800,
+    });
+  }, [resetReadability]);
 
   const isStandbyActive = standbyConfig.standby && !adminBypass;
 
@@ -1892,7 +1943,10 @@ export default function App() {
           multiple
           style={{ display: 'none' }}
           data-testid="input-file"
-          onChange={(e) => e.target.files && handleFiles(e.target.files)}
+          onChange={(e) => {
+            if (e.target.files) handleFiles(e.target.files);
+            e.currentTarget.value = '';
+          }}
         />
 
         {error && (
@@ -2011,7 +2065,7 @@ export default function App() {
             >
               <Logo />
             </div>
-            <div className="app-title-wrap" onClick={() => setShowResetConfirm(true)} style={{ cursor: 'pointer' }}>
+            <div className="app-title-wrap" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(true); }} style={{ cursor: 'pointer' }}>
               <div className="app-title">SFX Planner</div>
             </div>
           </div>
@@ -2097,7 +2151,10 @@ export default function App() {
           multiple
           style={{ display: 'none' }}
           data-testid="input-file"
-          onChange={(e) => e.target.files && handleFiles(e.target.files)}
+          onChange={(e) => {
+            if (e.target.files) handleFiles(e.target.files);
+            e.currentTarget.value = '';
+          }}
         />
 
         {sources.length > 0 && (
@@ -2284,33 +2341,45 @@ export default function App() {
       </main>
 
       {showResetConfirm && (
-        <div className="export-overlay" data-testid="reset-confirm-overlay" onClick={() => setShowResetConfirm(false)}>
-          <div className="export-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '360px' }}>
+        <div className="export-overlay" data-testid="reset-confirm-overlay" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(false); }}>
+          <div className="export-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '380px' }}>
             <div className="export-head">
               <div className="export-title" style={{ color: 'var(--amber)' }}>Réinitialiser ?</div>
-              <button className="icon-btn" onClick={() => setShowResetConfirm(false)}>
+              <button className="icon-btn" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(false); }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
-            <div className="export-body" style={{ textAlign: 'center', padding: '32px 24px' }}>
-              <p style={{ fontSize: '16px', color: 'var(--fg)', marginBottom: '8px' }}>
-                Veux-tu vraiment tout effacer ?
-              </p>
-              <p style={{ fontSize: '14px', color: 'var(--fg-muted)', margin: 0 }}>
-                Cela te ramènera à l'accueil et supprimera tous les plannings importés.
-              </p>
+            <div className="export-body" style={{ textAlign: 'center', padding: '26px 24px', gap: '16px' }}>
+              <div>
+                <p style={{ fontSize: '16px', color: 'var(--fg)', marginBottom: '8px' }}>
+                  Veux-tu vraiment tout effacer ?
+                </p>
+                <p style={{ fontSize: '14px', color: 'var(--fg-muted)', margin: 0 }}>
+                  Cela te ramènera à l'accueil et supprimera tous les plannings importés.
+                </p>
+              </div>
+              <label className="reset-prefs-option">
+                <input
+                  type="checkbox"
+                  checked={resetIncludePrefs}
+                  onChange={(e) => setResetIncludePrefs(e.target.checked)}
+                />
+                <span>Réinitialiser aussi les réglages (affichage, thème, profil ★)</span>
+              </label>
             </div>
-            <div className="export-foot" style={{ justifyContent: 'center', gap: '16px' }}>
-              <button className="btn btn-secondary" onClick={() => setShowResetConfirm(false)}>Annuler</button>
+            <div className="export-foot" style={{ justifyContent: 'center', gap: '12px' }}>
+              <button className="btn btn-secondary" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(false); }}>Annuler</button>
               <button
                 className="btn"
                 style={{ background: 'var(--amber)', color: '#fff', border: 'none' }}
                 onClick={() => {
+                  const includePrefs = resetIncludePrefs;
+                  setResetIncludePrefs(false);
                   setShowResetConfirm(false);
-                  resetAll();
+                  resetAll(includePrefs);
                 }}
               >
-                Tout effacer
+                {resetIncludePrefs ? 'Tout réinitialiser' : 'Effacer les plannings'}
               </button>
             </div>
           </div>
@@ -2391,7 +2460,11 @@ export default function App() {
         <ReadabilityPanel
           prefs={readability}
           onUpdate={updateReadability}
-          onReset={resetReadability}
+          onReset={() => {
+            resetReadability();
+            setTheme('dark');
+            showToast({ tone: 'info', message: 'Affichage réinitialisé', durationMs: 2400 });
+          }}
           theme={theme}
           onSetTheme={setTheme}
           onClose={() => setShowReadability(false)}

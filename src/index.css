@@ -12252,6 +12252,61 @@ nav.seg button[aria-selected="true"] {
 /* (With BASE_UI_SCALE = 1.1, --ui-scale spans 0.935 .. 1.10 .. 1.43) */
 
 /* 1. Vue Globale & Détail Scène */
+/* Barre de dates en haut (Auj., pastilles de jours, séparateurs S/mois, recherche) */
+.modern-today-btn {
+  min-width: clamp(46px, calc(46px * var(--ui-scale, 1.1)), 64px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
+  padding: 0 clamp(8px, calc(9px * var(--ui-scale, 1.1)), 14px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1.1)), 14px) !important;
+}
+
+.modern-today-btn svg {
+  width: clamp(13px, calc(13.5px * var(--ui-scale, 1.1)), 19px);
+  height: clamp(13px, calc(13.5px * var(--ui-scale, 1.1)), 19px);
+}
+
+.modern-date-pill {
+  min-width: clamp(46px, calc(46px * var(--ui-scale, 1.1)), 66px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
+  padding: clamp(3px, calc(3.5px * var(--ui-scale, 1.1)), 6px) clamp(7px, calc(8px * var(--ui-scale, 1.1)), 13px) !important;
+}
+
+.modern-dp-day {
+  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1.1)), 14px) !important;
+}
+
+.modern-dp-num {
+  font-size: clamp(14.5px, calc(15.5px * var(--ui-scale, 1.1)), 23px) !important;
+}
+
+.modern-dp-week-sep {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1.1)), 14px) !important;
+  height: clamp(20px, calc(21px * var(--ui-scale, 1.1)), 30px) !important;
+  padding: 2px clamp(5px, calc(6px * var(--ui-scale, 1.1)), 9px) !important;
+}
+
+.modern-date-divider {
+  height: clamp(24px, calc(25px * var(--ui-scale, 1.1)), 36px) !important;
+}
+
+.modern-search-trigger {
+  width: clamp(38px, calc(39px * var(--ui-scale, 1.1)), 54px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
+}
+
+.modern-search-trigger svg {
+  width: clamp(16px, calc(17px * var(--ui-scale, 1.1)), 23px);
+  height: clamp(16px, calc(17px * var(--ui-scale, 1.1)), 23px);
+}
+
+:root[data-density="compact"] .modern-date-row {
+  gap: 4px !important;
+}
+
+:root[data-density="relaxed"] .modern-date-row {
+  gap: 8px !important;
+}
+
 .modern-daily-date {
   font-size: clamp(17px, calc(20px * var(--ui-scale, 1)), 30px) !important;
 }
@@ -13374,4 +13429,46 @@ nav.seg button[aria-selected="true"] {
 
 .pwa-btn-forever:hover {
   color: var(--fg);
+}
+
+/* Optional Preferences Reset Checkbox inside Reset Confirm Modal */
+.reset-prefs-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.reset-prefs-option:hover {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.reset-prefs-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+:root[data-theme="light"] .reset-prefs-option {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .reset-prefs-option:hover {
+  border-color: #f59e0b;
+  background: #fffbeb;
 }
