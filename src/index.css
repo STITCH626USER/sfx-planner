@@ -12245,117 +12245,131 @@ nav.seg button[aria-selected="true"] {
 }
 
 :root[data-large-times="true"] {
-  --ui-time-boost: 1.18;
+  --ui-time-boost: 1.28;
 }
 
-/* Live Text Scaling with per-zone clamp(min, scaled, max) caps */
+/* Live Text Scaling with generous per-zone clamp(min, scaled, max) caps across full 85%-130% range */
+/* (With BASE_UI_SCALE = 1.1, --ui-scale spans 0.935 .. 1.10 .. 1.43) */
+
 /* 1. Vue Globale & Détail Scène */
 .modern-daily-date {
-  font-size: clamp(16px, calc(20px * var(--ui-scale, 1)), 25px) !important;
+  font-size: clamp(17px, calc(20px * var(--ui-scale, 1)), 30px) !important;
 }
 
 .modern-scene-name {
-  font-size: clamp(16px, calc(19.5px * var(--ui-scale, 1)), 24px) !important;
+  font-size: clamp(17px, calc(19.5px * var(--ui-scale, 1)), 29px) !important;
 }
 
 .modern-scene-amplitude {
-  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 16px) !important;
 }
 
 .compact-name {
-  font-size: clamp(11.5px, calc(13.5px * var(--ui-scale, 1)), 17.5px) !important;
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 20px) !important;
 }
 
 .compact-team-row .time-pill {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 21px) !important;
+  padding: clamp(3px, calc(3px * var(--ui-scale, 1)), 6px) clamp(7px, calc(8px * var(--ui-scale, 1)), 12px) !important;
+  min-width: auto !important;
 }
 
 .role-pill {
-  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 15.5px) !important;
 }
 
 .modern-presence-chip {
-  font-size: clamp(10.5px, calc(12.5px * var(--ui-scale, 1)), 15px) !important;
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 18px) !important;
+}
+
+.maintenance-shift-divider,
+.show-shift-divider,
+.night-shift-divider {
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 /* 2. Zones étroites (Timeline & Sidebar) */
 .tc-ruler-title,
 .tc-ruler-range,
 .tc-ruler-count {
-  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 13.5px) !important;
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.tc-track-row {
+  min-height: clamp(24px, calc(26px * var(--ui-scale, 1)), 34px) !important;
 }
 
 .tc-segment-label {
-  font-size: clamp(9.5px, calc(11.5px * var(--ui-scale, 1)), 13.5px) !important;
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 16px) !important;
 }
 
 .tc-segment-count {
-  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 13px) !important;
+  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 15px) !important;
 }
 
 .sidebar-scene-item {
-  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 14.5px);
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 16.5px);
 }
 
 /* 3. Calendrier Individuel (EmployeeCalendarView) */
 .cal-unified-title {
-  font-size: clamp(15px, calc(18px * var(--ui-scale, 1)), 22px) !important;
+  font-size: clamp(15px, calc(18px * var(--ui-scale, 1)), 26px) !important;
 }
 
 .cal-unified-sub {
-  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 15px) !important;
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 18px) !important;
 }
 
 .cal-unified-badge {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px) !important;
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 17px) !important;
 }
 
 .cal-week-pill {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14px) !important;
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 16.5px) !important;
 }
 
 .cal-grid-th {
-  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 16px) !important;
 }
 
 .cal-day-num {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 18.5px) !important;
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 21px) !important;
 }
 
 .cal-day-month {
-  font-size: clamp(9px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9px, calc(10px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .cal-week-tag {
-  font-size: clamp(8.5px, calc(9.5px * var(--ui-scale, 1)), 11.5px) !important;
+  font-size: clamp(8.5px, calc(9.5px * var(--ui-scale, 1)), 13.5px) !important;
 }
 
 .cal-scene-pill .cal-scene-name {
-  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 18px) !important;
 }
 
 .cal-off-tag {
-  font-size: clamp(8px, calc(9px * var(--ui-scale, 1)), 11.5px) !important;
+  font-size: clamp(8px, calc(9px * var(--ui-scale, 1)), 13.5px) !important;
 }
 
 .cal-off-text {
-  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 14px) !important;
+  font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1)), 16px) !important;
 }
 
 .cal-popover-date {
-  font-size: clamp(14px, calc(16px * var(--ui-scale, 1)), 20px) !important;
+  font-size: clamp(14px, calc(16px * var(--ui-scale, 1)), 23px) !important;
 }
 
 .cal-popover-shift-banner .shift-time {
-  font-size: clamp(13px, calc(15px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 19px) !important;
+  font-size: clamp(13px, calc(15px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 22px) !important;
 }
 
 @media (max-width: 639px) {
   .cal-scene-pill .cal-scene-name {
-    font-size: clamp(9px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+    font-size: clamp(9px, calc(10.5px * var(--ui-scale, 1)), 14.5px) !important;
   }
   .cal-day-num {
-    font-size: clamp(11px, calc(13px * var(--ui-scale, 1)), 16px) !important;
+    font-size: clamp(11px, calc(13px * var(--ui-scale, 1)), 18px) !important;
   }
 }
 
@@ -12371,47 +12385,54 @@ nav.seg button[aria-selected="true"] {
 
 /* 4. Planning Individuel (liste & fiche) */
 .row-title {
-  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 20px) !important;
+  font-size: clamp(14px, calc(16px * var(--ui-scale, 1)), 23px) !important;
 }
 
 .row-meta {
-  font-size: clamp(11px, calc(13px * var(--ui-scale, 1)), 15.5px) !important;
+  font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 18.5px) !important;
 }
 
 .employee-hero-name {
-  font-size: clamp(19px, calc(22px * var(--ui-scale, 1)), 28px) !important;
+  font-size: clamp(19px, calc(22px * var(--ui-scale, 1)), 32px) !important;
+}
+
+.hero-stat-pill,
+.hero-stat-sub,
+.week-name,
+.week-range {
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1)), 18px) !important;
 }
 
 .day-card .time-pill,
 .time-pill {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 18.5px);
+  font-size: clamp(12.5px, calc(14px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 22px);
 }
 
 .day-card .day-scene,
 .day-card .day-meta {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17.5px) !important;
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 20px) !important;
 }
 
 .my-profile-label {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17px);
+  font-size: clamp(12.5px, calc(14px * var(--ui-scale, 1)), 20px);
 }
 
 .my-profile-summary {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px);
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 17px);
 }
 
 .btn-compare-title {
-  font-size: clamp(12.5px, calc(14.5px * var(--ui-scale, 1)), 17.5px);
+  font-size: clamp(12.5px, calc(14.5px * var(--ui-scale, 1)), 20px);
 }
 
 .btn-compare-sub {
-  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 13.5px);
+  font-size: clamp(10px, calc(11.5px * var(--ui-scale, 1)), 16px);
 }
 
 /* 5. Shows & Météo + Escouade */
 .dlp-weather-section-label {
   font-family: var(--font-display);
-  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 13.5px);
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px);
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -12419,40 +12440,40 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-weather-top-summary {
-  font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 15.5px) !important;
+  font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 18px) !important;
 }
 
 .dlp-weather-temp-badge {
-  font-size: clamp(21px, calc(24px * var(--ui-scale, 1)), 30px) !important;
+  font-size: clamp(21px, calc(24px * var(--ui-scale, 1)), 35px) !important;
 }
 
 .dlp-weather-condition {
-  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 17px) !important;
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 20px) !important;
 }
 
 .dlp-weather-loc {
-  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 16.5px) !important;
 }
 
 .dlp-wind-label {
-  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1)), 11.5px) !important;
+  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1)), 13.5px) !important;
 }
 
 .dlp-wind-val {
-  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 20px) !important;
+  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 23px) !important;
 }
 
 .dlp-wind-val-dir {
-  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 17px) !important;
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 19.5px) !important;
 }
 
 .dlp-wind-sub {
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 /* Uniform hourly weather card alignment (no staircase shift from rain badge) */
 .dlp-hour-card {
-  flex: 0 0 clamp(76px, calc(82px * var(--ui-scale, 1)), 98px) !important;
+  flex: 0 0 clamp(78px, calc(84px * var(--ui-scale, 1)), 114px) !important;
   justify-content: flex-start !important;
 }
 
@@ -12462,48 +12483,48 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-hour-time {
-  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 15.5px) !important;
 }
 
 .dlp-hour-temp {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17px) !important;
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 20px) !important;
 }
 
 .dlp-hour-pop {
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .dlp-hour-wind {
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .dlp-hour-gust {
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .dlp-hour-dir {
-  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 15px) !important;
 }
 
 .dlp-park-hours-label {
-  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13px) !important;
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 15px) !important;
 }
 
 .dlp-park-hours-val {
-  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px) !important;
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 18.5px) !important;
 }
 
 .dlp-filter-pill {
-  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 16px) !important;
 }
 
 .dlp-show-name {
-  font-size: clamp(13px, calc(15.5px * var(--ui-scale, 1)), 19.5px) !important;
+  font-size: clamp(13.5px, calc(15.5px * var(--ui-scale, 1)), 23px) !important;
 }
 
 .dlp-show-venue {
   margin-top: 3px;
-  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px);
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 16.5px);
   font-weight: 500;
   color: var(--fg-muted);
   display: inline-flex;
@@ -12517,35 +12538,36 @@ nav.seg button[aria-selected="true"] {
 }
 
 .dlp-showtimes-label {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px) !important;
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 16.5px) !important;
 }
 
 .dlp-time-badge {
-  font-size: clamp(10.5px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 20px) !important;
 }
 
 .dlp-next-countdown {
-  font-size: clamp(10px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 14px) !important;
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16.5px) !important;
 }
 
 .dlp-status-pill {
-  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 12.5px) !important;
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .squad-table td,
 .squad-table th {
-  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px);
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 17px);
 }
 
 /* Enlarged Times Emphasis */
 :root[data-large-times="true"] .time-pill,
 :root[data-large-times="true"] .dlp-time-badge {
   font-weight: 800 !important;
-  padding: 4px 9px !important;
+  letter-spacing: 0.02em !important;
+  padding: 5px 10px !important;
 }
 
 :root[data-large-times="true"] .compact-team-row .time-pill {
-  min-width: 102px;
+  border-color: rgba(245, 158, 11, 0.45) !important;
 }
 
 /* Density Presets */
@@ -12721,7 +12743,7 @@ nav.seg button[aria-selected="true"] {
 @media (min-width: 1024px) {
   .readability-backdrop {
     justify-content: flex-end;
-    padding: 20px 28px 0 0;
+    padding: 72px 28px 0 0;
   }
 }
 
@@ -13049,7 +13071,7 @@ nav.seg button[aria-selected="true"] {
   .cal-scene-time {
     display: block;
     font-family: var(--font-mono);
-    font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 13.5px);
+    font-size: clamp(9.5px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16.5px);
     font-weight: 600;
     color: rgba(226, 232, 240, 0.78);
     margin-top: 1px;
