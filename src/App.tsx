@@ -375,16 +375,22 @@ function DlpShowsPanel() {
           <div className={`dlp-weather-section ${weatherCollapsed ? 'is-collapsed' : ''}`} data-testid="dlp-weather-widget">
             <div className="dlp-weather-top-bar">
               <div className="dlp-weather-top-summary">
-                <span aria-hidden="true">{displayedIcon}</span>
-                <strong>{displayedTemp}°C</strong>
-                <span className="dlp-weather-top-sep">·</span>
-                <span className={`dlp-weather-top-wind is-wind-${displayedSeverity}`}>
-                  💨 {displayedWind} / {displayedGusts} km/h
-                </span>
-                <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
-                  <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
-                  {displayedDir.cardinal}
-                </span>
+                {weatherCollapsed ? (
+                  <>
+                    <span aria-hidden="true">{displayedIcon}</span>
+                    <strong>{displayedTemp}°C</strong>
+                    <span className="dlp-weather-top-sep">·</span>
+                    <span className={`dlp-weather-top-wind is-wind-${displayedSeverity}`}>
+                      💨 {displayedWind} / {displayedGusts} km/h
+                    </span>
+                    <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
+                      <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
+                      {displayedDir.cardinal}
+                    </span>
+                  </>
+                ) : (
+                  <span className="dlp-weather-section-label">Météo &amp; Vent · Disneyland Paris</span>
+                )}
                 {activeHour && (
                   <span className="dlp-weather-preview-pill">Prévision {activeHour.timeStr}</span>
                 )}

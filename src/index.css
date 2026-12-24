@@ -12409,20 +12409,112 @@ nav.seg button[aria-selected="true"] {
 }
 
 /* 5. Shows & Météo + Escouade */
+.dlp-weather-section-label {
+  font-family: var(--font-display);
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 13.5px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.dlp-weather-top-summary {
+  font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 15.5px) !important;
+}
+
+.dlp-weather-temp-badge {
+  font-size: clamp(21px, calc(24px * var(--ui-scale, 1)), 30px) !important;
+}
+
+.dlp-weather-condition {
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 17px) !important;
+}
+
+.dlp-weather-loc {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.dlp-wind-label {
+  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1)), 11.5px) !important;
+}
+
+.dlp-wind-val {
+  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 20px) !important;
+}
+
+.dlp-wind-val-dir {
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 17px) !important;
+}
+
+.dlp-wind-sub {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+/* Uniform hourly weather card alignment (no staircase shift from rain badge) */
+.dlp-hour-card {
+  flex: 0 0 clamp(76px, calc(82px * var(--ui-scale, 1)), 98px) !important;
+  justify-content: flex-start !important;
+}
+
+.dlp-hour-wind-block {
+  margin-top: auto !important;
+  padding-top: 5px !important;
+}
+
+.dlp-hour-time {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
+}
+
+.dlp-hour-temp {
+  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 17px) !important;
+}
+
+.dlp-hour-pop {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+.dlp-hour-wind {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+.dlp-hour-gust {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+.dlp-hour-dir {
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+}
+
+.dlp-park-hours-label {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13px) !important;
+}
+
+.dlp-park-hours-val {
+  font-size: clamp(11px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px) !important;
+}
+
+.dlp-filter-pill {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14px) !important;
+}
+
 .dlp-show-name {
   font-size: clamp(13px, calc(15.5px * var(--ui-scale, 1)), 19.5px) !important;
+}
+
+.dlp-showtimes-label {
+  font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1)), 14.5px) !important;
 }
 
 .dlp-time-badge {
   font-size: clamp(10.5px, calc(12.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
 }
 
-.dlp-wind-val {
-  font-size: clamp(13.5px, calc(16px * var(--ui-scale, 1)), 19.5px);
+.dlp-next-countdown {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 14px) !important;
 }
 
-.dlp-hour-temp {
-  font-size: clamp(12px, calc(14px * var(--ui-scale, 1)), 16.5px);
+.dlp-status-pill {
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 12.5px) !important;
 }
 
 .squad-table td,
