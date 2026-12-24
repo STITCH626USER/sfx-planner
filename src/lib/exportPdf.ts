@@ -108,7 +108,7 @@ function applyPageNumbers(doc: jsPDF, marginX: number): void {
   }
 }
 
-/* ─── Direct PDF Download / Native Mobile Share ─── */
+/* ─── Direct PDF Download (Mobile & Desktop) ─── */
 export async function downloadOrSharePdf(doc: jsPDF, filename: string): Promise<void> {
   if (typeof window === 'undefined') {
     doc.save(filename);
@@ -116,21 +116,6 @@ export async function downloadOrSharePdf(doc: jsPDF, filename: string): Promise<
   }
 
   const blob = doc.output('blob');
-
-  // Native share sheet on mobile (WhatsApp, AirDrop, Files...)
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-  if (isMobile && typeof File !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
-    try {
-      const pdfFile = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({ files: [pdfFile], title: filename });
-        return;
-      }
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return;
-    }
-  }
-
   const blobUrl = URL.createObjectURL(blob);
 
   try {
