@@ -311,7 +311,9 @@ export interface ReadabilityPrefs {
   largeTimes: boolean;
 }
 
-const READABILITY_STORAGE_KEY = 'sfx_readability_v1';
+const READABILITY_STORAGE_KEY = 'sfx_readability_v2';
+const LEGACY_READABILITY_KEY = 'sfx_readability_v1';
+const BASE_UI_SCALE = 1.1;
 
 export const DEFAULT_READABILITY: ReadabilityPrefs = {
   scale: 1,
@@ -337,7 +339,8 @@ function clampScale(val: number): number {
 export function applyReadabilityPrefs(prefs: ReadabilityPrefs) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.style.setProperty('--ui-scale', String(clampScale(prefs.scale)));
+  const effectiveScale = Number((clampScale(prefs.scale) * BASE_UI_SCALE).toFixed(3));
+  root.style.setProperty('--ui-scale', String(effectiveScale));
   root.setAttribute('data-density', prefs.density);
   root.setAttribute('data-contrast', prefs.highContrast ? 'high' : 'normal');
   root.setAttribute('data-large-times', prefs.largeTimes ? 'true' : 'false');
@@ -360,6 +363,21 @@ function readReadability(): ReadabilityPrefs {
         highContrast: Boolean(parsed.highContrast),
         largeTimes: Boolean(parsed.largeTimes),
       };
+      return cachedReadability;
+    }
+    // Migrate non-scale preferences from v1 while resetting scale to 1 (= new 110% baseline)
+    const legacy = localStorage.getItem(LEGACY_READABILITY_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      const density: UiDensity =
+        parsed.density === 'compact' || parsed.density === 'relaxed' ? parsed.density : 'normal';
+      cachedReadability = {
+        scale: 1,
+        density,
+        highContrast: Boolean(parsed.highContrast),
+        largeTimes: Boolean(parsed.largeTimes),
+      };
+      localStorage.setItem(READABILITY_STORAGE_KEY, JSON.stringify(cachedReadability));
       return cachedReadability;
     }
   } catch {}

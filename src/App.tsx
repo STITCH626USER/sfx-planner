@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
-import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
+import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf, exportSquadPdf } from './lib/exportPdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
 import { showToast, useToasts, dismissToast, useMyProfile, isSameEmployee, useHistoryBack, useEscapeKey, useHorizontalSwipe, useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
@@ -176,7 +176,7 @@ function DlpShowsPanel() {
   const toggleWeatherCollapse = () => {
     setWeatherCollapsed(prev => {
       const next = !prev;
-      try { localStorage.setItem('sfx_dlp_weather_collapsed', String(next)); } catch {}
+      try { localStorage.setItem('sfx_dlp_weather_collapsed', String(next)); } catch { }
       return next;
     });
   };
@@ -375,6 +375,16 @@ function DlpShowsPanel() {
           <div className={`dlp-weather-section ${weatherCollapsed ? 'is-collapsed' : ''}`} data-testid="dlp-weather-widget">
             <div className="dlp-weather-top-bar">
               <div className="dlp-weather-top-summary">
+                <span aria-hidden="true">{displayedIcon}</span>
+                <strong>{displayedTemp}°C</strong>
+                <span className="dlp-weather-top-sep">·</span>
+                <span className={`dlp-weather-top-wind is-wind-${displayedSeverity}`}>
+                  💨 {displayedWind} / {displayedGusts} km/h
+                </span>
+                <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
+                  <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
+                  {displayedDir.cardinal}
+                </span>
                 {weatherCollapsed ? (
                   <>
                     <span aria-hidden="true">{displayedIcon}</span>
@@ -969,7 +979,7 @@ export default function App() {
         const parsed = JSON.parse(cached);
         if (typeof parsed.standby === 'boolean') return parsed;
       }
-    } catch {}
+    } catch { }
     return DEFAULT_STANDBY_CONFIG;
   });
 
@@ -989,7 +999,7 @@ export default function App() {
       } else {
         localStorage.removeItem('sfx_admin_bypass');
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Synchronisation distante du statut de veille (télécommande via GitHub app-status.json)
@@ -1023,7 +1033,7 @@ export default function App() {
               setStandbyConfig(cleanConfig);
               try {
                 localStorage.setItem('sfx_standby_config', JSON.stringify(cleanConfig));
-              } catch {}
+              } catch { }
               return;
             }
           }
@@ -2361,7 +2371,7 @@ function getCompareSavedCount(): number {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) return parsed.length;
     }
-  } catch {}
+  } catch { }
   return 0;
 }
 
@@ -2521,64 +2531,64 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
       </form>
 
       <div className={`recherche-quick-grid ${pinnedEmployee && !query.trim() ? 'has-two' : ''}`}>
-      {pinnedEmployee && !query.trim() && (
-        <div className="my-profile-card animate-fade-in" data-testid="card-my-profile">
-          <button
-            type="button"
-            className="my-profile-main"
-            onClick={() => setSelected(pinnedEmployee)}
-          >
-            <span className="my-profile-star" aria-hidden="true">★</span>
-            <div className="my-profile-text">
-              <div className="my-profile-label">Mon profil · {prettyName(pinnedEmployee)}</div>
-              <div className="my-profile-summary">{pinnedSummary}</div>
-            </div>
-            <span className="row-arrow"><IconChevron /></span>
-          </button>
-          <button
-            type="button"
-            className="my-profile-unpin"
-            title="Retirer des favoris"
-            aria-label="Retirer mon profil des favoris"
-            onClick={() => {
-              setMyProfile(null);
-              showToast({ tone: 'info', message: 'Profil retiré des favoris', durationMs: 2400 });
-            }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
+        {pinnedEmployee && !query.trim() && (
+          <div className="my-profile-card animate-fade-in" data-testid="card-my-profile">
+            <button
+              type="button"
+              className="my-profile-main"
+              onClick={() => setSelected(pinnedEmployee)}
+            >
+              <span className="my-profile-star" aria-hidden="true">★</span>
+              <div className="my-profile-text">
+                <div className="my-profile-label">Mon profil · {prettyName(pinnedEmployee)}</div>
+                <div className="my-profile-summary">{pinnedSummary}</div>
+              </div>
+              <span className="row-arrow"><IconChevron /></span>
+            </button>
+            <button
+              type="button"
+              className="my-profile-unpin"
+              title="Retirer des favoris"
+              aria-label="Retirer mon profil des favoris"
+              onClick={() => {
+                setMyProfile(null);
+                showToast({ tone: 'info', message: 'Profil retiré des favoris', durationMs: 2400 });
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-      <button
-        type="button"
-        className="btn-compare-plannings"
-        onClick={() => setShowCompareModal(true)}
-        data-testid="btn-compare-plannings"
-      >
-        <div className="btn-compare-left">
-          <div className="btn-compare-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
+        <button
+          type="button"
+          className="btn-compare-plannings"
+          onClick={() => setShowCompareModal(true)}
+          data-testid="btn-compare-plannings"
+        >
+          <div className="btn-compare-left">
+            <div className="btn-compare-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <div className="btn-compare-text">
+              <div className="btn-compare-title">Croiser les plannings</div>
+              <div className="btn-compare-sub">Comparez plusieurs techniciens (jours & scènes communs)</div>
+            </div>
           </div>
-          <div className="btn-compare-text">
-            <div className="btn-compare-title">Croiser les plannings</div>
-            <div className="btn-compare-sub">Comparez plusieurs techniciens (jours & scènes communs)</div>
+          <div className="btn-compare-right">
+            {compareCount > 0 && (
+              <span className="btn-compare-count" title={`${compareCount} technicien(s) mémorisé(s)`}>
+                {compareCount}
+              </span>
+            )}
+            <span className="row-arrow"><IconChevron /></span>
           </div>
-        </div>
-        <div className="btn-compare-right">
-          {compareCount > 0 && (
-            <span className="btn-compare-count" title={`${compareCount} technicien(s) mémorisé(s)`}>
-              {compareCount}
-            </span>
-          )}
-          <span className="row-arrow"><IconChevron /></span>
-        </div>
-      </button>
+        </button>
       </div>
 
       {showCompareModal && (
@@ -3906,7 +3916,7 @@ function DailyPanel({
   const toggleTimeline = () => {
     setTimelineCollapsed(prev => {
       const next = !prev;
-      try { localStorage.setItem('sfx_timeline_collapsed', String(next)); } catch {}
+      try { localStorage.setItem('sfx_timeline_collapsed', String(next)); } catch { }
       return next;
     });
   };
@@ -4721,127 +4731,127 @@ function DailyPanel({
                   </button>
                   <div className={`accordion-collapse ${!isCollapsed ? 'is-open' : ''}`} aria-hidden={isCollapsed}>
                     <div className="accordion-collapse-inner">
-                    <div className="compact-list-wrapper expanded">
-                      <div className="compact-list" data-testid={`scene-team-${scene}`}>
-                        {sceneRecords.map((rec, rIdx) => {
-                          const extRec = rec as PlanningRecord & { isFOVirtual?: boolean; assocScenes?: string[]; originalScene?: string; originalEmployeeName?: string };
-                          const isFOVirtual = extRec.isFOVirtual;
-                          const assocScenes = extRec.assocScenes;
-                          const originalScene = extRec.originalScene;
-                          const isFO = isTrainingScene(rec.scene) || isFOVirtual;
+                      <div className="compact-list-wrapper expanded">
+                        <div className="compact-list" data-testid={`scene-team-${scene}`}>
+                          {sceneRecords.map((rec, rIdx) => {
+                            const extRec = rec as PlanningRecord & { isFOVirtual?: boolean; assocScenes?: string[]; originalScene?: string; originalEmployeeName?: string };
+                            const isFOVirtual = extRec.isFOVirtual;
+                            const assocScenes = extRec.assocScenes;
+                            const originalScene = extRec.originalScene;
+                            const isFO = isTrainingScene(rec.scene) || isFOVirtual;
 
-                          const range = parseRange(rec.time);
-                          const isNight = range ? range.start >= 18 * 60 : false;
-                          const prevRange = rIdx > 0 ? parseRange(sceneRecords[rIdx - 1].time) : null;
-                          const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
-                          const showNightHeader = isNight && !prevIsNight && rIdx > 0;
+                            const range = parseRange(rec.time);
+                            const isNight = range ? range.start >= 18 * 60 : false;
+                            const prevRange = rIdx > 0 ? parseRange(sceneRecords[rIdx - 1].time) : null;
+                            const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
+                            const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
-                          const shiftOrTime = rec.shiftTime || rec.time;
-                          const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
-                          const prevShiftOrTime = rIdx > 0 ? (sceneRecords[rIdx - 1].shiftTime || sceneRecords[rIdx - 1].time) : '';
-                          const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
-                          const showMaintHeader = isMaint && !prevIsMaint;
-                          const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
-                          const isNewShiftGroup =
-                            rIdx > 0 &&
-                            !showMaintHeader &&
-                            !showAfterMaintShowHeader &&
-                            !showNightHeader &&
-                            compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
+                            const shiftOrTime = rec.shiftTime || rec.time;
+                            const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
+                            const prevShiftOrTime = rIdx > 0 ? (sceneRecords[rIdx - 1].shiftTime || sceneRecords[rIdx - 1].time) : '';
+                            const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
+                            const showMaintHeader = isMaint && !prevIsMaint;
+                            const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
+                            const isNewShiftGroup =
+                              rIdx > 0 &&
+                              !showMaintHeader &&
+                              !showAfterMaintShowHeader &&
+                              !showNightHeader &&
+                              compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
 
-                          const rawEmp = extRec.originalEmployeeName || rec.employee;
-                          const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
-                          const isMe = isSameEmployee(rawEmp, myProfile);
-                          const { last, first } = splitPrettyName(prettyName(rec.employee));
-                          const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
-                          const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+                            const rawEmp = extRec.originalEmployeeName || rec.employee;
+                            const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
+                            const isMe = isSameEmployee(rawEmp, myProfile);
+                            const { last, first } = splitPrettyName(prettyName(rec.employee));
+                            const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
+                            const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
 
-                          return (
-                            <div key={`${rec.employee}-${rec.date}-${rec.time}-${rec.scene}`}>
-                              {showMaintHeader && (
-                                <div className="maintenance-shift-divider">
-                                  <span>🔧 Maintenance</span>
-                                </div>
-                              )}
-                              {showAfterMaintShowHeader && (
-                                <div className="show-shift-divider">
-                                  <span>✨ Show</span>
-                                </div>
-                              )}
-                              {showNightHeader && (
-                                <div className="night-shift-divider">
-                                  <span>🌙 Équipe de nuit</span>
-                                </div>
-                              )}
-                              <div
-                                className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
-                                role="button"
-                                tabIndex={0}
-                                data-testid={`scene-tech-${scene}-${rec.employee}`}
-                                aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
-                                onClick={() => handleSelectEmployee(rawEmp)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    handleSelectEmployee(rawEmp);
-                                  }
-                                }}
-                              >
-                                <div style={{ minWidth: 0 }}>
-                                  <div className="team-name compact-name">
-                                    {isMatch && <span className="highlight-ping-dot" aria-hidden="true" />}
-                                    {isFOVirtual ? `🎓 ` : ''}
-                                    <span className="tech-name-last">{last}</span>
-                                    {first && <span className="tech-name-first"> {first}</span>}
-                                    {isMe && <span className="me-badge">★ Moi</span>}
+                            return (
+                              <div key={`${rec.employee}-${rec.date}-${rec.time}-${rec.scene}`}>
+                                {showMaintHeader && (
+                                  <div className="maintenance-shift-divider">
+                                    <span>🔧 Maintenance</span>
                                   </div>
-                                  {isFOVirtual && originalScene && (
-                                    <div className="team-meta compact-meta">
-                                      <span style={{ color: 'var(--muted)' }}>En formation ({originalScene})</span>
+                                )}
+                                {showAfterMaintShowHeader && (
+                                  <div className="show-shift-divider">
+                                    <span>✨ Show</span>
+                                  </div>
+                                )}
+                                {showNightHeader && (
+                                  <div className="night-shift-divider">
+                                    <span>🌙 Équipe de nuit</span>
+                                  </div>
+                                )}
+                                <div
+                                  className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
+                                  role="button"
+                                  tabIndex={0}
+                                  data-testid={`scene-tech-${scene}-${rec.employee}`}
+                                  aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
+                                  onClick={() => handleSelectEmployee(rawEmp)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      handleSelectEmployee(rawEmp);
+                                    }
+                                  }}
+                                >
+                                  <div style={{ minWidth: 0 }}>
+                                    <div className="team-name compact-name">
+                                      {isMatch && <span className="highlight-ping-dot" aria-hidden="true" />}
+                                      {isFOVirtual ? `🎓 ` : ''}
+                                      <span className="tech-name-last">{last}</span>
+                                      {first && <span className="tech-name-first"> {first}</span>}
+                                      {isMe && <span className="me-badge">★ Moi</span>}
                                     </div>
-                                  )}
-                                </div>
-                                <div className="compact-right-group">
-                                  {showRolePill && (
-                                    <div className="compact-role-cell">
-                                      {isFO ? (
-                                        <span
-                                          className="role-pill"
-                                          style={{
-                                            background: 'rgba(168, 85, 247, 0.16)',
-                                            color: '#c084fc',
-                                            borderColor: 'rgba(168, 85, 247, 0.4)',
-                                          }}
-                                          title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
-                                        >
-                                          🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
-                                        </span>
-                                      ) : (
-                                        <span
-                                          className="role-pill"
-                                          style={{
-                                            background: getRoleBadgeStyle(rec.role || '').bg,
-                                            color: getRoleBadgeStyle(rec.role || '').color,
-                                            borderColor: getRoleBadgeStyle(rec.role || '').border,
-                                          }}
-                                          title={rec.role}
-                                        >
-                                          {cleanedRole}
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
-                                  <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
-                                    {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
-                                  </span>
-                                  <span className="compact-row-chevron" aria-hidden="true">›</span>
+                                    {isFOVirtual && originalScene && (
+                                      <div className="team-meta compact-meta">
+                                        <span style={{ color: 'var(--muted)' }}>En formation ({originalScene})</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="compact-right-group">
+                                    {showRolePill && (
+                                      <div className="compact-role-cell">
+                                        {isFO ? (
+                                          <span
+                                            className="role-pill"
+                                            style={{
+                                              background: 'rgba(168, 85, 247, 0.16)',
+                                              color: '#c084fc',
+                                              borderColor: 'rgba(168, 85, 247, 0.4)',
+                                            }}
+                                            title={assocScenes && assocScenes.length > 0 ? `Peut correspondre à ${assocScenes.join(', ')}` : undefined}
+                                          >
+                                            🎓 {rec.time && rec.shiftTime && rec.time !== rec.shiftTime ? `Séance ${rec.time}` : 'Formation'}
+                                          </span>
+                                        ) : (
+                                          <span
+                                            className="role-pill"
+                                            style={{
+                                              background: getRoleBadgeStyle(rec.role || '').bg,
+                                              color: getRoleBadgeStyle(rec.role || '').color,
+                                              borderColor: getRoleBadgeStyle(rec.role || '').border,
+                                            }}
+                                            title={rec.role}
+                                          >
+                                            {cleanedRole}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                    <span className={timePillClass(isFO && rec.shiftTime ? rec.shiftTime : rec.time, rec.scene, isFO)}>
+                                      {isFO && rec.shiftTime ? rec.shiftTime : rec.time}
+                                    </span>
+                                    <span className="compact-row-chevron" aria-hidden="true">›</span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
                     </div>
                   </div>
                 </section>
@@ -5024,6 +5034,7 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
   const [mode, setMode] = useState<'day' | 'scene' | 'global'>('day');
   const scenes = useMemo(() => listScenes(records), [records]);
   const [selectedScene, setSelectedScene] = useState<string>('ALL');
+  const [bwMode, setBwMode] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEscapeKey(true, onClose);
@@ -5032,23 +5043,24 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
     if (busy) return;
     setBusy(true);
     try {
+      const opts = { bw: bwMode };
       if (mode === 'day') {
-        await exportDayPdf(date, records);
+        await exportDayPdf(date, records, opts);
         showToast({ tone: 'success', message: `PDF journée exporté (${formatDateLong(date)})` });
       } else if (mode === 'scene' && selectedScene) {
         if (selectedScene === 'ALL') {
           for (const s of scenes) {
-            await exportScenePdf(s, records);
+            await exportScenePdf(s, records, opts);
             // small delay to prevent browser from blocking multiple downloads
             await new Promise(r => setTimeout(r, 500));
           }
           showToast({ tone: 'success', message: `${scenes.length} PDF de scènes exportés` });
         } else {
-          await exportScenePdf(selectedScene, records);
+          await exportScenePdf(selectedScene, records, opts);
           showToast({ tone: 'success', message: `PDF scène exporté (${formatDisplaySceneName(selectedScene)})` });
         }
       } else if (mode === 'global') {
-        await exportGlobalRecapPdf(records);
+        await exportGlobalRecapPdf(records, opts);
         showToast({ tone: 'success', message: 'PDF vue globale exporté' });
       }
       onClose();
@@ -5098,9 +5110,24 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
               onChange={e => setSelectedScene(e.target.value)}
             >
               <option value="ALL">Toutes les scènes (un fichier par scène)</option>
-              {scenes.map(s => <option key={s} value={s}>{s}</option>)}
+              {scenes.map(s => <option key={s} value={s}>{formatDisplaySceneName(s)}</option>)}
             </select>
           )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={bwMode}
+            className={`readability-toggle-row export-bw-toggle ${bwMode ? 'is-on' : ''}`}
+            onClick={() => setBwMode(v => !v)}
+          >
+            <div className="readability-toggle-text">
+              <strong>Impression N&amp;B / Éco-encre</strong>
+              <span>Fonds allégés et contours nets pour imprimante bureau</span>
+            </div>
+            <span className="readability-switch" aria-hidden="true">
+              <span className="readability-switch-thumb" />
+            </span>
+          </button>
         </div>
         <div className="export-foot">
           <button type="button" className="btn-link" onClick={onClose}>Annuler</button>
@@ -6166,14 +6193,14 @@ function SquadMatrixModal({
           return parsed;
         }
       }
-    } catch {}
+    } catch { }
     return isCompareMode ? [] : DEFAULT_SQUAD_MEMBERS;
   });
 
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(members));
-    } catch {}
+    } catch { }
   }, [storageKey, members]);
 
   const [addQuery, setAddQuery] = useState('');
@@ -6451,12 +6478,43 @@ function SquadMatrixModal({
           <div className="export-title" style={{ fontSize: 16 }}>
             {isCompareMode ? 'Croiser les plannings' : 'Planning Escouade Spéciale'}
           </div>
+          <button
+            type="button"
+            className="squad-export-pdf-btn"
+            style={{ marginLeft: 'auto', marginRight: !isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) ? 8 : 10 }}
+            disabled={members.length === 0 || visibleDates.length === 0}
+            title="Exporter ce tableau en PDF"
+            onClick={async () => {
+              try {
+                const sub = visibleDates.length > 0
+                  ? `${formatDateLong(visibleDates[0])} — ${formatDateLong(visibleDates[visibleDates.length - 1])}`
+                  : 'Comparatif';
+                await exportSquadPdf({
+                  title: isCompareMode ? 'Croiser les plannings' : 'Escouade Spéciale',
+                  subtitle: sub,
+                  members: members.map(m => ({ id: m.id, name: m.name })),
+                  dates: visibleDates,
+                  records,
+                  matchMember: (emp, memberId) => {
+                    const m = members.find(x => x.id === memberId);
+                    return m ? recordMatchesSquadMember(emp, m) : false;
+                  },
+                });
+                showToast({ tone: 'success', message: 'PDF comparatif exporté' });
+              } catch (err) {
+                console.error('Squad PDF export failed', err);
+                showToast({ tone: 'error', message: 'Erreur lors de l’export PDF.' });
+              }
+            }}
+          >
+            <IconDownload />
+            <span>PDF</span>
+          </button>
           {!isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) && (
             <button
               type="button"
               className="squad-admin-toggle-btn"
               style={{
-                marginLeft: 'auto',
                 marginRight: '12px',
                 fontSize: 11.5,
                 fontWeight: 600,

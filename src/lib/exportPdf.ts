@@ -44,7 +44,71 @@ function slug(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'scene';
 }
 
-/* ─── Direct PDF Download (Mobile & Desktop) ─── */
+export interface PdfExportOptions {
+  bw?: boolean;
+}
+
+/* ─── Eco-Ink / B&W Print Wrapper ─── */
+function applyEcoBwMode(doc: jsPDF): void {
+  const origFill = doc.setFillColor.bind(doc) as (...args: any[]) => jsPDF;
+  const origDraw = doc.setDrawColor.bind(doc) as (...args: any[]) => jsPDF;
+  const origText = doc.setTextColor.bind(doc) as (...args: any[]) => jsPDF;
+
+  const toRgb = (args: any[]): [number, number, number] | null => {
+    if (args.length >= 3 && typeof args[0] === 'number' && typeof args[1] === 'number' && typeof args[2] === 'number') {
+      return [args[0], args[1], args[2]];
+    }
+    if (args.length === 1 && typeof args[0] === 'number') {
+      return [args[0], args[0], args[0]];
+    }
+    return null;
+  };
+
+  const lum = ([r, g, b]: [number, number, number]) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+  (doc as any).setFillColor = (...args: any[]) => {
+    const rgb = toRgb(args);
+    if (!rgb) return origFill(...args);
+    const l = lum(rgb);
+    if (l >= 250) return origFill(255, 255, 255);
+    if (l >= 225) return origFill(247, 248, 250);
+    return origFill(236, 238, 242);
+  };
+
+  (doc as any).setDrawColor = (...args: any[]) => {
+    const rgb = toRgb(args);
+    if (!rgb) return origDraw(...args);
+    const l = lum(rgb);
+    if (l >= 210) return origDraw(190, 195, 202);
+    return origDraw(75, 82, 94);
+  };
+
+  (doc as any).setTextColor = (...args: any[]) => {
+    const rgb = toRgb(args);
+    if (!rgb) return origText(...args);
+    const l = lum(rgb);
+    if (l >= 210) return origText(18, 22, 30);
+    if (l >= 140) return origText(90, 98, 110);
+    return origText(22, 26, 36);
+  };
+}
+
+/* ─── Automatic Page X / Y Footer Pagination ─── */
+function applyPageNumbers(doc: jsPDF, marginX: number): void {
+  const totalPages = doc.getNumberOfPages();
+  if (totalPages <= 0) return;
+  const pageH = doc.internal.pageSize.getHeight();
+  const fy = pageH - 9.0;
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.2);
+    doc.setTextColor(120, 130, 146);
+    doc.text(`· Page ${p}/${totalPages}`, marginX + 18.5, fy + 2.5);
+  }
+}
+
+/* ─── Direct PDF Download / Native Mobile Share ─── */
 export async function downloadOrSharePdf(doc: jsPDF, filename: string): Promise<void> {
   if (typeof window === 'undefined') {
     doc.save(filename);
@@ -52,6 +116,21 @@ export async function downloadOrSharePdf(doc: jsPDF, filename: string): Promise<
   }
 
   const blob = doc.output('blob');
+
+  // Native share sheet on mobile (WhatsApp, AirDrop, Files...)
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  if (isMobile && typeof File !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    try {
+      const pdfFile = new File([blob], filename, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ files: [pdfFile], title: filename });
+        return;
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
   const blobUrl = URL.createObjectURL(blob);
 
   try {
@@ -384,7 +463,7 @@ function calcSceneCardContentH(
 
 function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
   headerText: string, rows: Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>,
-  rowH: number, themeColorName: string, dateStr?: string): number {
+  rowH: number, themeColorName: string, dateStr?: string, amplitude?: string): number {
   const sc = getSceneColor(themeColorName);
   const headerH = C_HEADER;
   const padX = 3.5; const padTop = C_PAD_T; const padBot = C_PAD_B;
@@ -465,6 +544,16 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
     sn = doc.splitTextToSize(sn, maxWText)[0] as string;
   }
   doc.text(sn, dotX + 2.6, y + headerH * 0.67);
+  if (amplitude) {
+    const snEnd = dotX + 2.6 + doc.getTextWidth(sn);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(71, 85, 105);
+    const ampStr = `  ·  ${amplitude}`;
+    if (snEnd + doc.getTextWidth(ampStr) < countX - 1.5) {
+      doc.text(ampStr, snEnd, y + headerH * 0.66);
+    }
+  }
 
   // Rows
   let ry = y + headerH + padTop;
@@ -513,9 +602,16 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
         drawNightSectionHeader(doc, cardX + padX + 0.2, ry + 0.4, cardW - padX * 2 - 0.4, nightCount, false);
         ry += 4.6;
       } else if (rIdx > 0 && !(isMaint && !maintSectionStarted) && !(!isMaint && prevIsMaint)) {
-        // Subtle alternating row separator
-        doc.setDrawColor(isNight ? 214 : 241, isNight ? 222 : 245, isNight ? 248 : 249);
-        doc.setLineWidth(0.18);
+        const prevRow = sortedRows[rIdx - 1];
+        const isShiftGroupChange = isNightShift(prevRow.time) === isNight && compareShiftTimes(prevRow.time, row.time) !== 0;
+        // Subtle separator inside same shift group; crisper divider between distinct shift-time groups
+        if (isShiftGroupChange) {
+          doc.setDrawColor(190, 200, 216);
+          doc.setLineWidth(0.28);
+        } else {
+          doc.setDrawColor(isNight ? 214 : 241, isNight ? 222 : 245, isNight ? 248 : 249);
+          doc.setLineWidth(0.18);
+        }
         doc.line(cardX + 3.2, ry, cardX + cardW - 2.5, ry);
       }
 
@@ -545,10 +641,10 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
       doc.setTextColor(...pillText);
       doc.text(timeStr, px + tw / 2, py + 2.8, { align: 'center' });
 
-      // Optional Role badge just to the left of Time pill
+      // Optional Role badge just to the left of Time pill (skip generic "Tech")
       let roleRightEdge = px - 1.4;
       const cleanRole = cleanRoleLabel(row.role || '');
-      if (cleanRole) {
+      if (cleanRole && cleanRole.toLowerCase() !== 'tech') {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(5.5);
         const rw = doc.getTextWidth(cleanRole) + 3.0;
@@ -642,7 +738,7 @@ function findBestCols(
 }
 
 /* ─── Multi-column card layout engine ─── */
-function layoutCards(doc: jsPDF, blocks: Array<{header:string;themeColorName:string;rows:Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>, dateStr?: string}>,
+function layoutCards(doc: jsPDF, blocks: Array<{header:string;themeColorName:string;amplitude?:string;rows:Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>, dateStr?: string}>,
   startY: number, marginX: number, pageW: number, pageH: number, cols: number, rowH: number, _gap: number, logo: string|null,
   headerTitle: string, headerSub: string, statsBadge?: string): void {
   const bottom = pageH - 13;
@@ -669,7 +765,7 @@ function layoutCards(doc: jsPDF, blocks: Array<{header:string;themeColorName:str
     }
 
     const x = marginX + bestCol * (colW + gutter);
-    const h = drawSceneCard(doc, x, colYs[bestCol], colW, block.header, block.rows, rowH, block.themeColorName, block.dateStr);
+    const h = drawSceneCard(doc, x, colYs[bestCol], colW, block.header, block.rows, rowH, block.themeColorName, block.dateStr, block.amplitude);
     colYs[bestCol] += h + C_CARD_GAP;
   }
 }
@@ -680,9 +776,11 @@ export async function generateAndSave(opts: {
   itemCount: number; totalRows: number;
   maxCols?: number;
   statsBadge?: string;
+  bw?: boolean;
   blocks: Array<{
     header: string;
     themeColorName: string;
+    amplitude?: string;
     rows: Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>;
     dateStr?: string;
   }>;
@@ -690,6 +788,7 @@ export async function generateAndSave(opts: {
   const logo = await getLogoDataUrl();
   // Always landscape — better for columns
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const APPROX_HEADER = 37; // header height + start margin
@@ -698,13 +797,14 @@ export async function generateAndSave(opts: {
   const startY = drawPremiumHeader(doc, pageW, C_MARGIN, 10, opts.title, opts.subtitle, logo, 'SFX PLANNER', opts.statsBadge);
   layoutCards(doc, opts.blocks, startY, C_MARGIN, pageW, pageH, cols, rowH, C_CARD_GAP, logo, opts.title, opts.subtitle, opts.statsBadge);
   drawPremiumFooter(doc, pageW, pageH, C_MARGIN);
+  applyPageNumbers(doc, C_MARGIN);
   await downloadOrSharePdf(doc, opts.filename);
 }
 
 /* ═══════════════════════════════════════════════
    EXPORT QUOTIDIEN — Vue globale du jour
 ═══════════════════════════════════════════════ */
-export async function exportDayPdf(date: string, records: PlanningRecord[]): Promise<void> {
+export async function exportDayPdf(date: string, records: PlanningRecord[], options?: PdfExportOptions): Promise<void> {
   const dayRecs = records.filter(r => r.date===date && r.time!=='OFF');
   const sceneMap = new Map<string, Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>>();
 
@@ -748,18 +848,35 @@ export async function exportDayPdf(date: string, records: PlanningRecord[]): Pro
       if (diff !== 0) return diff;
       return a[0].localeCompare(b[0], 'fr');
     })
-    .map(([scene, rows]) => ({
-      header: cleanText(formatDisplaySceneName(scene)),
-      themeColorName: scene,
-      rows: rows.sort((a, b) => {
-        const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
-        const tDiff = tier(a.time) - tier(b.time);
-        if (tDiff !== 0) return tDiff;
-        const timeDiff = compareShiftTimes(a.time, b.time);
-        if (timeDiff !== 0) return timeDiff;
-        return a.name.localeCompare(b.name, 'fr');
-      })
-    }));
+    .map(([scene, rows]) => {
+      let minS = Infinity;
+      let maxE = -Infinity;
+      for (const r of rows) {
+        const rng = parseRange(r.time);
+        if (!rng) continue;
+        const e = rng.end <= rng.start ? rng.end + 1440 : rng.end;
+        if (rng.start < minS) minS = rng.start;
+        if (e > maxE) maxE = e;
+      }
+      const fmtM = (m: number) => {
+        const n = ((m % 1440) + 1440) % 1440;
+        return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+      };
+      const amplitude = minS < Infinity && maxE > -Infinity ? `${fmtM(minS)}–${fmtM(maxE)}` : undefined;
+      return {
+        header: cleanText(formatDisplaySceneName(scene)),
+        themeColorName: scene,
+        amplitude,
+        rows: rows.sort((a, b) => {
+          const tier = (t: string) => (isNightShift(t) ? 2 : (isCascadeMaintenanceShift(scene, t) ? 0 : 1));
+          const tDiff = tier(a.time) - tier(b.time);
+          if (tDiff !== 0) return tDiff;
+          const timeDiff = compareShiftTimes(a.time, b.time);
+          if (timeDiff !== 0) return timeDiff;
+          return a.name.localeCompare(b.name, 'fr');
+        })
+      };
+    });
 
   await generateAndSave({
     title: 'Vue globale du jour',
@@ -768,15 +885,16 @@ export async function exportDayPdf(date: string, records: PlanningRecord[]): Pro
     blocks,
     itemCount: blocks.length,
     totalRows: blocks.reduce((a,b)=>a+Math.max(1,b.rows.length),0),
-    filename: `sfx-planning-${date}.pdf`,
-    maxCols: 3
+    filename: `sfx-planning-${date}${options?.bw ? '-nb' : ''}.pdf`,
+    maxCols: 3,
+    bw: options?.bw,
   });
 }
 
 /* ═══════════════════════════════════════════════
    EXPORT INDIVIDUEL — Planning d'un technicien
 ═══════════════════════════════════════════════ */
-export async function exportEmployeePdf(employee: string, records: PlanningRecord[]): Promise<void> {
+export async function exportEmployeePdf(employee: string, records: PlanningRecord[], options?: PdfExportOptions): Promise<void> {
   const empRecs = records.filter(r => r.employee===employee);
   const dateMap = new Map<string, Array<{name:string;time:string;role?:string;isFO?:boolean;subtext?:string}>>();
 
@@ -833,8 +951,9 @@ export async function exportEmployeePdf(employee: string, records: PlanningRecor
     statsBadge: `${workedDays}/${allDates.length} JOURS TRAVAILLÉS · ${numWeeks} SEM.`,
     dateMap,
     allDates,
-    filename: `sfx-planning-indiv-${slug(prettyName(employee))}.pdf`,
+    filename: `sfx-planning-indiv-${slug(prettyName(employee))}${options?.bw ? '-nb' : ''}.pdf`,
     weekNumberByDate,
+    bw: options?.bw,
   });
 }
 
@@ -868,9 +987,11 @@ async function generateIndivPdf(opts: {
   filename: string;
   themeColorName?: string;
   weekNumberByDate?: Map<string, number>;
+  bw?: boolean;
 }): Promise<void> {
   const logo = await getLogoDataUrl();
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const marginX = 8;
@@ -1222,6 +1343,7 @@ async function generateIndivPdf(opts: {
   }
 
   drawPremiumFooter(doc, pageW, pageH, marginX);
+  applyPageNumbers(doc, marginX);
   await downloadOrSharePdf(doc, opts.filename);
 }
 
@@ -1465,7 +1587,7 @@ function drawIndivDayBlock(
         doc.text(nLabel, curSubX + 3.5, subY - 0.1);
         curSubX += nw + 1.4;
       }
-      if (roleStr) {
+      if (roleStr && cleanRoleLabel(roleStr).toLowerCase() !== 'tech') {
         const cleanR = cleanRoleLabel(roleStr);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(5.4);
@@ -1617,7 +1739,7 @@ function drawIndivDayBlock(
       const matchRole = rawNm.match(/\((.*?)\)/);
       if (matchRole && !roleStr) roleStr = matchRole[1];
 
-      if (roleStr && rH >= 3.4) {
+      if (roleStr && rH >= 3.4 && cleanRoleLabel(roleStr).toLowerCase() !== 'tech') {
         const cleanR = cleanRoleLabel(roleStr);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(rH >= 4.2 ? 4.7 : 4.3);
@@ -1672,7 +1794,7 @@ function drawIndivDayBlock(
 /* ═══════════════════════════════════════════════
    EXPORT PAR SCÈNE — Planning d'une scène
 ═══════════════════════════════════════════════ */
-export async function exportScenePdf(scene: string, records: PlanningRecord[]): Promise<void> {
+export async function exportScenePdf(scene: string, records: PlanningRecord[], options?: PdfExportOptions): Promise<void> {
   const isFOExport = scene === 'Formations';
   const sceneRecs = records.filter(r => {
     if (r.time === 'OFF') return false;
@@ -1762,9 +1884,10 @@ export async function exportScenePdf(scene: string, records: PlanningRecord[]): 
     statsBadge: `${sceneRecs.length} SERVICES · ${activeDays}/${allDatesTotal.length} JOURS · ${numWeeks} SEM.`,
     dateMap,
     allDates: allDatesTotal,
-    filename: `sfx-planning-scene-${slug(scene)}.pdf`,
+    filename: `sfx-planning-scene-${slug(scene)}${options?.bw ? '-nb' : ''}.pdf`,
     themeColorName: scene, // Force scene color for all cards
     weekNumberByDate,
+    bw: options?.bw,
   });
 }
 
@@ -1794,6 +1917,9 @@ function shortenSceneName(scene: string): string {
   if (compact.includes('DFACT')) return 'DFACT S6';
   if (compact.includes('LIONKING')) return 'LION KING';
   if (compact.includes('MATM')) return 'MATM';
+  if (compact.includes('ATMO')) return 'ATMO';
+  if (compact === 'SR' || compact.includes('STUDIOR')) return 'SR';
+  if (compact.includes('STRANGE')) return 'STRANGE';
   if (compact.includes('NEWYEAR')) return 'NEW YEAR';
   s = s.split(/\s+/)[0];
   if (s.length > 8) s = s.substring(0, 8);
@@ -1840,6 +1966,7 @@ function getDailyAmplitude(recs: PlanningRecord[]): string {
 async function generateGridGlobalPdf(opts: {
   title: string; subtitle: string; filename: string;
   records: PlanningRecord[];
+  bw?: boolean;
 }) {
   const { records } = opts;
   const allDates = Array.from(new Set(records.map(r=>r.date).filter(Boolean))).sort();
@@ -1858,6 +1985,7 @@ async function generateGridGlobalPdf(opts: {
 
   // Use A4 landscape with wider usable area (8mm margins)
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const marginX = 8;
@@ -2095,12 +2223,16 @@ async function generateGridGlobalPdf(opts: {
               doc.text(amplitudeStr, timeCenterX, y + rowH / 2 + 0.9, { align: 'center' });
             } else {
               // --- STANDARD CELL (SINGLE SCENE OR PURE FORMATION) ---
-              const sceneAbbr = shortenSceneName(cleanScene);
+              const isMaintCascade = !isNight && isCascadeMaintenanceShift(cleanScene, amplitudeStr);
+              const sceneAbbr = isMaintCascade ? 'CASC·M' : shortenSceneName(cleanScene);
 
               // Soft scene background tint + crisp border so consecutive days don't bleed together
               if (isNight) {
                 doc.setFillColor(238, 242, 255);
                 doc.setDrawColor(129, 140, 248);
+              } else if (isMaintCascade) {
+                doc.setFillColor(...MAINT_BG);
+                doc.setDrawColor(...MAINT_BORDER);
               } else {
                 doc.setFillColor(sc.rgbBg[0], sc.rgbBg[1], sc.rgbBg[2]);
                 doc.setDrawColor(
@@ -2114,7 +2246,7 @@ async function generateGridGlobalPdf(opts: {
 
               // Solid scene color badge on the left
               const badgeH = cellH - 0.4;
-              doc.setFillColor(sc.rgbAccent[0], sc.rgbAccent[1], sc.rgbAccent[2]);
+              doc.setFillColor(...(isMaintCascade ? MAINT_PILL_BG : sc.rgbAccent));
               doc.roundedRect(cellX + 0.2, cellY + 0.2, badgeW, badgeH, 0.6, 0.6, 'F');
 
               doc.setTextColor(255, 255, 255);
@@ -2155,11 +2287,12 @@ async function generateGridGlobalPdf(opts: {
 
   if (pageCount > 0) {
     drawPremiumFooter(doc, pageW, pageH, marginX);
+    applyPageNumbers(doc, marginX);
     await downloadOrSharePdf(doc, opts.filename);
   }
 }
 
-export async function exportGlobalRecapPdf(records: PlanningRecord[]): Promise<void> {
+export async function exportGlobalRecapPdf(records: PlanningRecord[], options?: PdfExportOptions): Promise<void> {
   const allDates = Array.from(new Set(records.map(r=>r.date).filter(Boolean))).sort();
   if (allDates.length===0) return;
 
@@ -2170,7 +2303,158 @@ export async function exportGlobalRecapPdf(records: PlanningRecord[]): Promise<v
   await generateGridGlobalPdf({
     title: 'Planning Master',
     subtitle: period,
-    filename: `sfx-master-roster.pdf`,
-    records
+    filename: `sfx-master-roster${options?.bw ? '-nb' : ''}.pdf`,
+    records,
+    bw: options?.bw,
   });
+}
+
+/* ═══════════════════════════════════════════════
+   EXPORT COMPARATIF — Croiser les plannings / Escouade
+═══════════════════════════════════════════════ */
+export async function exportSquadPdf(opts: {
+  title: string;
+  subtitle: string;
+  members: Array<{ id: string; name: string }>;
+  dates: string[];
+  records: PlanningRecord[];
+  matchMember: (emp: string, memberId: string) => boolean;
+  bw?: boolean;
+}): Promise<void> {
+  const { title, subtitle, members, dates, records, matchMember, bw } = opts;
+  if (members.length === 0 || dates.length === 0) return;
+
+  const logo = await getLogoDataUrl();
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  if (bw) applyEcoBwMode(doc);
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 8;
+  const bottom = pageH - 12.5;
+  const tableW = pageW - marginX * 2;
+  const colNameW = 48;
+
+  const chunkSize = 7;
+  const dateChunks: string[][] = [];
+  for (let i = 0; i < dates.length; i += chunkSize) {
+    dateChunks.push(dates.slice(i, i + chunkSize));
+  }
+
+  for (let cIdx = 0; cIdx < dateChunks.length; cIdx++) {
+    if (cIdx > 0) {
+      drawPremiumFooter(doc, pageW, pageH, marginX);
+      doc.addPage();
+    }
+    const chunkDates = dateChunks[cIdx];
+    const colDayW = (tableW - colNameW) / chunkDates.length;
+    const statsBadge = `${members.length} TECH. · ${dates.length} JOURS`;
+    let y = drawPremiumHeader(
+      doc,
+      pageW,
+      marginX,
+      8,
+      title,
+      cIdx > 0 ? `${subtitle} (suite)` : subtitle,
+      logo,
+      'SFX PLANNER',
+      statsBadge
+    );
+
+    // Table header
+    const hdrH = 8.4;
+    doc.setFillColor(15, 23, 42);
+    doc.roundedRect(marginX, y, tableW, hdrH, 1.5, 1.5, 'F');
+    doc.rect(marginX, y + 1.5, tableW, hdrH - 1.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('TECHNICIEN', marginX + 3, y + 5.3);
+
+    chunkDates.forEach((dIso, dIdx) => {
+      const dx = marginX + colNameW + dIdx * colDayW;
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(0.18);
+      doc.line(dx, y + 1.2, dx, y + hdrH - 1.2);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.2);
+      doc.setTextColor(255, 255, 255);
+      doc.text(fmtDateShort(dIso).toUpperCase(), dx + colDayW / 2, y + 5.3, { align: 'center' });
+    });
+    y += hdrH;
+
+    const availH = bottom - y;
+    const rowH = Math.min(18, Math.max(9.5, availH / Math.max(1, members.length)));
+
+    members.forEach((m, mIdx) => {
+      const rowBg: [number, number, number] = mIdx % 2 === 0 ? [255, 255, 255] : [241, 245, 249];
+      doc.setFillColor(...rowBg);
+      doc.rect(marginX, y, tableW, rowH, 'F');
+
+      const worked = chunkDates.filter(dIso =>
+        records.some(r => r.date === dIso && r.time !== 'OFF' && matchMember(r.employee, m.id))
+      ).length;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(Math.min(8.2, Math.max(6.2, rowH * 0.6)));
+      doc.setTextColor(15, 23, 42);
+      let nm = m.name;
+      const maxNmW = colNameW - 11;
+      while (doc.getTextWidth(nm) > maxNmW && nm.length > 4) nm = nm.slice(0, -1);
+      if (nm !== m.name) nm = nm.trim() + '…';
+      doc.text(nm, marginX + 2.6, y + rowH / 2 + 1.0);
+
+      doc.setFontSize(5.8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`${worked}j`, marginX + colNameW - 2.4, y + rowH / 2 + 0.8, { align: 'right' });
+
+      chunkDates.forEach((dIso, dIdx) => {
+        const dx = marginX + colNameW + dIdx * colDayW;
+        const recs = records.filter(r => r.date === dIso && r.time !== 'OFF' && matchMember(r.employee, m.id));
+        if (recs.length === 0) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(186, 196, 210);
+          doc.text('—', dx + colDayW / 2, y + rowH / 2 + 1.0, { align: 'center' });
+        } else {
+          const primary = recs.find(x => !isTrainingScene(x.scene)) || recs[0];
+          const scName = isTrainingScene(primary.scene) ? 'Formations' : cleanSceneName(primary.scene);
+          const sc = getSceneColor(scName);
+          const disp = cleanText(formatDisplaySceneName(scName));
+          const hrs = (primary.shiftTime || primary.time || '').replace(/\s*-\s*/, ' - ');
+          const pad = 0.8;
+          doc.setFillColor(sc.rgbBg[0], sc.rgbBg[1], sc.rgbBg[2]);
+          doc.setDrawColor(sc.rgbAccent[0], sc.rgbAccent[1], sc.rgbAccent[2]);
+          doc.setLineWidth(0.22);
+          doc.roundedRect(dx + pad, y + pad, colDayW - pad * 2, rowH - pad * 2, 1.0, 1.0, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(Math.min(7.2, Math.max(5.5, rowH * 0.45)));
+          doc.setTextColor(sc.rgbText[0], sc.rgbText[1], sc.rgbText[2]);
+          let lbl = disp;
+          const maxCellW = colDayW - 3.6;
+          while (doc.getTextWidth(lbl) > maxCellW && lbl.length > 3) lbl = lbl.slice(0, -1);
+          if (lbl !== disp) lbl = lbl.trim() + '…';
+          doc.text(lbl, dx + colDayW / 2, y + rowH / 2 - 0.5, { align: 'center' });
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(Math.min(6.0, Math.max(4.8, rowH * 0.36)));
+          doc.setTextColor(51, 65, 85);
+          doc.text(hrs, dx + colDayW / 2, y + rowH / 2 + 2.8, { align: 'center' });
+        }
+
+        doc.setDrawColor(214, 222, 233);
+        doc.setLineWidth(0.12);
+        doc.line(dx, y, dx, y + rowH);
+      });
+
+      doc.line(marginX, y, marginX, y + rowH);
+      doc.line(marginX + tableW, y, marginX + tableW, y + rowH);
+      doc.line(marginX, y + rowH, marginX + tableW, y + rowH);
+      y += rowH;
+    });
+  }
+
+  drawPremiumFooter(doc, pageW, pageH, marginX);
+  applyPageNumbers(doc, marginX);
+  await downloadOrSharePdf(doc, `sfx-comparatif-${slug(title)}${bw ? '-nb' : ''}.pdf`);
 }

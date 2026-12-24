@@ -12240,7 +12240,7 @@ nav.seg button[aria-selected="true"] {
    ========================================================================== */
 
 :root {
-  --ui-scale: 1;
+  --ui-scale: 1.1;
   --ui-time-boost: 1;
 }
 
@@ -13121,4 +13121,44 @@ nav.seg button[aria-selected="true"] {
     padding: 1px 4px !important;
     letter-spacing: 0.03em !important;
   }
+}
+
+/* PDF Export Eco-B&W Toggle & Squad Export PDF Button */
+.export-bw-toggle {
+  margin-top: 6px;
+}
+
+.squad-export-pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.squad-export-pdf-btn:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: var(--amber);
+}
+
+.squad-export-pdf-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+:root[data-theme="light"] .squad-export-pdf-btn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
 }
