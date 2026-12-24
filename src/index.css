@@ -11716,6 +11716,80 @@ nav.seg button[aria-selected="true"] {
   .sidebar-nav-block .seg.is-shows-active {
     display: none;
   }
+  .sidebar-nav-block .seg .sidebar-shows-tab {
+    display: none !important;
+  }
+
+  /* Header logo integrity: prevent right-side action pills from colliding with logo */
+  .app-header {
+    justify-content: space-between !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+
+  .app-header-left {
+    flex: 0 1 auto !important;
+    min-width: 38px !important;
+    overflow: hidden !important;
+  }
+
+  .app-header-actions {
+    flex: 0 0 auto !important;
+    gap: 6px !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-header-left .app-title-wrap {
+    display: none !important;
+  }
+}
+
+@media (max-width: 680px) {
+  .app-header-actions .ma3-clock-tag {
+    display: none !important;
+  }
+  .app-header-actions .ma3-console-clock {
+    padding: 0 8px !important;
+    gap: 5px !important;
+  }
+}
+
+@media (max-width: 620px) {
+  .app-header .app-logo {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    max-width: 38px !important;
+    max-height: 38px !important;
+    flex: 0 0 38px !important;
+  }
+  .app-header-actions .btn-header-add span {
+    display: none !important;
+  }
+  .app-header-actions .btn-header-add {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-header-actions {
+    gap: 5px !important;
+  }
+  .app-header-actions .btn-header-add {
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+  }
+  .app-header-actions .ma3-console-clock {
+    padding: 0 6px !important;
+    font-size: 11px !important;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -12180,7 +12254,36 @@ nav.seg button[aria-selected="true"] {
 }
 
 .tc-segment-label {
-  font-size: calc(11px * var(--ui-scale, 1));
+  font-size: calc(11.5px * var(--ui-scale, 1)) !important;
+}
+
+.tc-segment-count {
+  font-size: calc(11px * var(--ui-scale, 1)) !important;
+}
+
+.modern-daily-date {
+  font-size: calc(20px * var(--ui-scale, 1)) !important;
+}
+
+.tc-ruler-title,
+.tc-ruler-range,
+.tc-ruler-count {
+  font-size: calc(11.5px * var(--ui-scale, 1)) !important;
+}
+
+.modern-presence-chip {
+  font-size: calc(12.5px * var(--ui-scale, 1)) !important;
+}
+
+.cal-scene-pill,
+.cal-time,
+.cal-day-num {
+  font-size: calc(12px * var(--ui-scale, 1)) !important;
+}
+
+.day-card .day-scene,
+.day-card .day-meta {
+  font-size: calc(14px * var(--ui-scale, 1)) !important;
 }
 
 .row-title {
@@ -12406,12 +12509,12 @@ nav.seg button[aria-selected="true"] {
   }
 }
 
-/* Readability Popover (Desktop) / Bottom Sheet (Mobile) */
+/* Readability Popover (Desktop) / Compact Floating Sheet (Mobile) — 100% transparent backdrop for live preview */
 .readability-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(0, 0, 0, 0.18);
+  background: transparent !important;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -12420,7 +12523,6 @@ nav.seg button[aria-selected="true"] {
 
 @media (min-width: 1024px) {
   .readability-backdrop {
-    background: transparent;
     padding: 86px 0 0 296px;
   }
 }
@@ -12429,9 +12531,13 @@ nav.seg button[aria-selected="true"] {
   .readability-backdrop {
     align-items: flex-end;
     justify-content: center;
-    padding: 12px;
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
-    background: rgba(0, 0, 0, 0.35);
+    padding: 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  }
+  .readability-panel {
+    padding: 12px 14px !important;
+    gap: 10px !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(245, 158, 11, 0.2) !important;
   }
 }
 
