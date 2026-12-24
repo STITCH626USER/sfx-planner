@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parsePdfFile } from './lib/parsePdf';
 import type { PlanningRecord } from './lib/parsePdf';
 import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf } from './lib/exportPdf';
+import { exportEmployeeIcs } from './lib/exportIcs';
+import { showToast, useToasts, dismissToast, useMyProfile, isSameEmployee, useHistoryBack, useEscapeKey, useHorizontalSwipe } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
@@ -506,6 +508,41 @@ const DEFAULT_STANDBY_CONFIG: StandbyConfig = {
   reactivationNotice: "Dès que le format d'export sera opérationnel, l'application sera réactivée sur ce même lien sans aucune action requise de votre part."
 };
 
+function ToastHost() {
+  const toasts = useToasts();
+  if (toasts.length === 0) return null;
+  return (
+    <div className="toast-host" aria-live="polite" aria-atomic="true">
+      {toasts.map(t => (
+        <div key={t.id} className={`toast-item is-${t.tone}`} role="status">
+          <span className="toast-dot" aria-hidden="true" />
+          <span className="toast-message">{t.message}</span>
+          {t.actionLabel && t.onAction && (
+            <button
+              type="button"
+              className="toast-action-btn"
+              onClick={() => {
+                t.onAction?.();
+                dismissToast(t.id);
+              }}
+            >
+              {t.actionLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            className="toast-close-btn"
+            aria-label="Fermer la notification"
+            onClick={() => dismissToast(t.id)}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
 
   const [standbyConfig, setStandbyConfig] = useState<StandbyConfig>(() => {
@@ -650,6 +687,14 @@ export default function App() {
   const logoTapTimerRef = useRef<number | null>(null);
   const [previousTab, setPreviousTab] = useState<Tab>('daily');
 
+  useEscapeKey(showResetConfirm, () => setShowResetConfirm(false));
+  useEscapeKey(showLegalMentions, () => setShowLegalMentions(false));
+  useHistoryBack(showResetConfirm, () => setShowResetConfirm(false));
+  useHistoryBack(showLegalMentions, () => setShowLegalMentions(false));
+  useHistoryBack(showBugModal, () => setShowBugModal(false));
+  useHistoryBack(showSquadPinModal, () => setShowSquadPinModal(false));
+  useHistoryBack(showSquadModal, () => setShowSquadModal(false));
+
   const handleHeaderLogoTap = useCallback(() => {
     if (logoTapTimerRef.current) {
       window.clearTimeout(logoTapTimerRef.current);
@@ -762,8 +807,12 @@ export default function App() {
       const newRecs: PlanningRecord[] = [];
       const newSrcs: SourceFile[] = [];
       const existingFiles = new Set(sources.map(s => s.name));
+      let duplicateCount = 0;
       for (const f of list) {
-        if (existingFiles.has(f.name)) continue;
+        if (existingFiles.has(f.name)) {
+          duplicateCount++;
+          continue;
+        }
         const r = await parsePdfFile(f);
         newRecs.push(...r.records);
         newSrcs.push({
@@ -773,16 +822,24 @@ export default function App() {
           weekLabels: r.weekLabels,
         });
       }
-      setRecords(prev => {
-        return [...prev, ...newRecs];
-      });
-      setSources(prev => [...prev, ...newSrcs]);
-      if (newRecs.length > 0) {
+      if (newSrcs.length > 0) {
+        setRecords(prev => [...prev, ...newRecs]);
+        setSources(prev => [...prev, ...newSrcs]);
         setFireworkTrigger(t => t + 1);
         const todayIso = getTodayIso();
         if (newRecs.some(r => r.date === todayIso)) {
           setDailyDate(todayIso);
         }
+        const dupNote = duplicateCount > 0 ? ` · ${duplicateCount} doublon${duplicateCount > 1 ? 's' : ''} ignoré${duplicateCount > 1 ? 's' : ''}` : '';
+        showToast({
+          tone: 'success',
+          message: `${newSrcs.length} planning${newSrcs.length > 1 ? 's' : ''} importé${newSrcs.length > 1 ? 's' : ''} (${newRecs.length} créneaux)${dupNote}`,
+        });
+      } else if (duplicateCount > 0) {
+        showToast({
+          tone: 'warn',
+          message: duplicateCount > 1 ? 'Ces plannings sont déjà importés.' : 'Ce planning est déjà importé.',
+        });
       }
       if (ignored > 0) {
         setError(`${ignored} fichier(s) non-PDF ignoré(s).`);
@@ -822,9 +879,23 @@ export default function App() {
   }, [handleFiles]);
 
   const removeSource = useCallback((name: string) => {
+    const removedSrc = sources.find(s => s.name === name);
+    const removedRecs = records.filter(r => r.sourceFile === name);
     setRecords(prev => prev.filter(r => r.sourceFile !== name));
     setSources(prev => prev.filter(s => s.name !== name));
-  }, []);
+    if (removedSrc) {
+      showToast({
+        tone: 'info',
+        message: `Semaine ${shortName(name)} retirée`,
+        actionLabel: 'Annuler',
+        onAction: () => {
+          setSources(prev => (prev.some(s => s.name === name) ? prev : [...prev, removedSrc]));
+          setRecords(prev => [...prev, ...removedRecs]);
+          showToast({ tone: 'success', message: `Semaine ${shortName(name)} restaurée`, durationMs: 2400 });
+        },
+      });
+    }
+  }, [sources, records]);
 
   const resetAll = useCallback(() => {
     setRecords([]);
@@ -1196,6 +1267,7 @@ export default function App() {
           />
         )}
 
+        <ToastHost />
       </div>
     );
 
@@ -1542,6 +1614,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <ToastHost />
     </div>
   );
 }
@@ -1772,12 +1845,64 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
   const [selected, setSelected] = useState<string | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [compareCount, setCompareCount] = useState<number>(() => getCompareSavedCount());
+  const [myProfile, setMyProfile] = useMyProfile();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useHistoryBack(Boolean(selected), () => setSelected(null));
+  useHistoryBack(showCompareModal, () => {
+    setShowCompareModal(false);
+    setCompareCount(getCompareSavedCount());
+  });
+
+  useEffect(() => {
+    if (selected || showCompareModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === '/' && !inEditable && !document.querySelector('.export-overlay')) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected, showCompareModal]);
 
   const employees = useMemo(() => {
     const set = new Set<string>();
     for (const r of records) set.add(r.employee);
     return Array.from(set).sort((a, b) => prettyName(a).localeCompare(prettyName(b), 'fr'));
   }, [records]);
+
+  const pinnedEmployee = useMemo(() => {
+    if (!myProfile) return null;
+    return employees.find(e => isSameEmployee(e, myProfile)) || null;
+  }, [employees, myProfile]);
+
+  const pinnedSummary = useMemo(() => {
+    if (!pinnedEmployee) return '';
+    const todayIso = getTodayIso();
+    const refDate = activeDate || todayIso;
+    const todayRecs = records.filter(r => r.employee === pinnedEmployee && r.date === todayIso);
+    const workingToday = todayRecs.filter(r => r.time !== 'OFF');
+    if (workingToday.length > 0) {
+      const first = workingToday[0];
+      return `Aujourd'hui · ${formatDisplaySceneName(first.scene)} · ${first.shiftTime || first.time}`;
+    }
+    if (todayRecs.length > 0) {
+      return `Aujourd'hui · Repos / OFF`;
+    }
+    const nextShift = records
+      .filter(r => r.employee === pinnedEmployee && r.time !== 'OFF' && r.date >= refDate)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
+    if (nextShift) {
+      return `Prochain · ${formatDateLong(nextShift.date)} · ${formatDisplaySceneName(nextShift.scene)}`;
+    }
+    return `${countActiveDays(records, pinnedEmployee)} jour(s) actif(s)`;
+  }, [pinnedEmployee, records, activeDate]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1819,6 +1944,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
       <div className="search-wrap" role="search">
         <span className="search-icon"><IconSearch /></span>
         <input
+          ref={searchRef}
           id="technician-search-filter"
           name="technician_filter_query"
           type="text"
@@ -1836,11 +1962,59 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
           placeholder="Rechercher (ex: Tom)..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
           data-testid="input-search"
           aria-label="Rechercher un technicien"
           style={{ flex: 1, width: '100%' }}
         />
+        {query && (
+          <button
+            type="button"
+            className="search-clear-btn"
+            aria-label="Effacer la recherche"
+            onClick={() => {
+              setQuery('');
+              searchRef.current?.focus();
+            }}
+          >
+            ✕
+          </button>
+        )}
       </div>
+
+      {pinnedEmployee && !query.trim() && (
+        <div className="my-profile-card animate-fade-in" data-testid="card-my-profile">
+          <button
+            type="button"
+            className="my-profile-main"
+            onClick={() => setSelected(pinnedEmployee)}
+          >
+            <span className="my-profile-star" aria-hidden="true">★</span>
+            <div className="my-profile-text">
+              <div className="my-profile-label">Mon profil · {prettyName(pinnedEmployee)}</div>
+              <div className="my-profile-summary">{pinnedSummary}</div>
+            </div>
+            <span className="row-arrow"><IconChevron /></span>
+          </button>
+          <button
+            type="button"
+            className="my-profile-unpin"
+            title="Retirer des favoris"
+            aria-label="Retirer mon profil des favoris"
+            onClick={() => {
+              setMyProfile(null);
+              showToast({ tone: 'info', message: 'Profil retiré des favoris', durationMs: 2400 });
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <button
         type="button"
@@ -1897,22 +2071,48 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
         </div>
       ) : (
         <div className="list" data-testid="list-employees">
-          {filtered.map(name => (
-            <button
-              key={name}
-              className="row"
-              onClick={() => setSelected(name)}
-              data-testid={`row-employee-${name}`}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row-title">{prettyName(name)}</div>
-                <div className="row-meta">
-                  {countWeeks(records, name)} semaine(s) · {countActiveDays(records, name)} jour(s) actif(s)
-                </div>
+          {filtered.map(name => {
+            const isPinned = isSameEmployee(name, myProfile);
+            return (
+              <div className={`row row-with-star ${isPinned ? 'is-my-profile' : ''}`} key={name}>
+                <button
+                  type="button"
+                  className="row-main-btn"
+                  onClick={() => setSelected(name)}
+                  data-testid={`row-employee-${name}`}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row-title">
+                      {prettyName(name)}
+                      {isPinned && <span className="me-badge" style={{ marginLeft: 8 }}>★ Moi</span>}
+                    </div>
+                    <div className="row-meta">
+                      {countWeeks(records, name)} semaine(s) · {countActiveDays(records, name)} jour(s) actif(s)
+                    </div>
+                  </div>
+                  <span className="row-arrow"><IconChevron /></span>
+                </button>
+                <button
+                  type="button"
+                  className={`btn-star-profile ${isPinned ? 'is-pinned' : ''}`}
+                  aria-label={isPinned ? `Retirer ${prettyName(name)} de mon profil` : `Épingler ${prettyName(name)} comme mon profil`}
+                  title={isPinned ? 'Retirer des favoris' : 'Épingler comme mon profil'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (isPinned) {
+                      setMyProfile(null);
+                      showToast({ tone: 'info', message: 'Profil retiré des favoris', durationMs: 2400 });
+                    } else {
+                      setMyProfile(name);
+                      showToast({ tone: 'success', message: `Profil épinglé : ${prettyName(name)}`, durationMs: 2800 });
+                    }
+                  }}
+                >
+                  {isPinned ? '★' : '☆'}
+                </button>
               </div>
-              <span className="row-arrow"><IconChevron /></span>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -1962,6 +2162,12 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
   const [openScene, setOpenScene] = useState<{ date: string; scene: string } | null>(null);
   const [openEmployee, setOpenEmployee] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [myProfile, setMyProfile] = useMyProfile();
+  const isPinnedProfile = isSameEmployee(name, myProfile);
+
+  useHistoryBack(Boolean(openScene), () => setOpenScene(null));
+  useHistoryBack(Boolean(openEmployee), () => setOpenEmployee(null));
+
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>(() => {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('sfx_indiv_view');
@@ -1982,11 +2188,21 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
     setExporting(true);
     try {
       await exportEmployeePdf(name, allRecords ?? records);
+      showToast({ tone: 'success', message: `PDF généré pour ${prettyName(name)}` });
     } catch (e) {
       console.error('PDF export failed', e);
-      alert('Une erreur est survenue lors de la génération du PDF. Veuillez vérifier les autorisations de téléchargement de votre navigateur.');
+      showToast({ tone: 'error', message: 'Erreur lors de la génération du PDF.' });
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleExportIcs = () => {
+    const count = exportEmployeeIcs(name, records);
+    if (count > 0) {
+      showToast({ tone: 'success', message: `${count} shift${count > 1 ? 's' : ''} exporté${count > 1 ? 's' : ''} (.ics)` });
+    } else {
+      showToast({ tone: 'warn', message: 'Aucun shift travaillé à exporter.' });
     }
   };
 
@@ -2112,18 +2328,50 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
               <span className="hero-stat-sub">sur {byWeek.length} semaine(s)</span>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-export-apple"
-            data-testid="btn-export-indiv"
-            aria-label={`Exporter le planning de ${prettyName(name)} en PDF`}
-            title="Exporter en PDF"
-            disabled={exporting || records.length === 0}
-            onClick={handleExportIndiv}
-          >
-            <IconDownload />
-            <span>{exporting ? 'Génération…' : 'Export PDF'}</span>
-          </button>
+          <div className="employee-hero-actions">
+            <button
+              type="button"
+              className={`btn-star-hero ${isPinnedProfile ? 'is-pinned' : ''}`}
+              aria-label={isPinnedProfile ? 'Retirer de mon profil' : 'Épingler comme mon profil'}
+              title={isPinnedProfile ? 'Retirer de mon profil' : 'Épingler comme mon profil'}
+              onClick={() => {
+                if (isPinnedProfile) {
+                  setMyProfile(null);
+                  showToast({ tone: 'info', message: 'Profil retiré des favoris', durationMs: 2400 });
+                } else {
+                  setMyProfile(name);
+                  showToast({ tone: 'success', message: `Profil épinglé : ${prettyName(name)}`, durationMs: 2800 });
+                }
+              }}
+            >
+              <span aria-hidden="true">{isPinnedProfile ? '★' : '☆'}</span>
+              <span>{isPinnedProfile ? 'Mon profil' : 'Épingler'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn-ics-export"
+              data-testid="btn-export-ics"
+              aria-label={`Exporter le planning de ${prettyName(name)} au format calendrier (.ics)`}
+              title="Ajouter au calendrier (Apple / Google)"
+              disabled={active === 0}
+              onClick={handleExportIcs}
+            >
+              <IconCalendar />
+              <span>Agenda .ics</span>
+            </button>
+            <button
+              type="button"
+              className="btn-export-apple"
+              data-testid="btn-export-indiv"
+              aria-label={`Exporter le planning de ${prettyName(name)} en PDF`}
+              title="Exporter en PDF"
+              disabled={exporting || records.length === 0}
+              onClick={handleExportIndiv}
+            >
+              <IconDownload />
+              <span>{exporting ? 'Génération…' : 'Export PDF'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2513,9 +2761,36 @@ function SceneDetail({
 }) {
   const cleanName = cleanSceneName(scene);
   const color = getSceneColor(cleanName);
+  const [myProfile] = useMyProfile();
+
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: onNextDay,
+    onSwipeRight: onPrevDay,
+    enabled: Boolean(onNextDay || onPrevDay),
+  });
+
+  useEffect(() => {
+    if (!onPrevDay && !onNextDay) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('.export-overlay')) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'ArrowLeft' && onPrevDay) {
+        e.preventDefault();
+        onPrevDay();
+      } else if (e.key === 'ArrowRight' && onNextDay) {
+        e.preventDefault();
+        onNextDay();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onPrevDay, onNextDay]);
 
   return (
-    <div data-testid="panel-scene-detail">
+    <div data-testid="panel-scene-detail" {...swipeHandlers}>
       {/* Top action row with Back + Day Navigation */}
       <div style={{
         display: 'flex',
@@ -2764,6 +3039,7 @@ function SceneDetail({
                     compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
 
                   const targetEmp = (rec as any).originalEmployeeName || rec.employee;
+                  const isMe = isSameEmployee(targetEmp, myProfile);
                   const { last, first } = splitPrettyName(prettyName(rec.employee));
                   const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
                   const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
@@ -2786,7 +3062,7 @@ function SceneDetail({
                         </div>
                       )}
                       <div
-                        className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''}`}
+                        className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''}`}
                         role="button"
                         tabIndex={0}
                         data-testid={`team-${rec.employee}`}
@@ -2804,6 +3080,7 @@ function SceneDetail({
                             {isFOVirtual ? `🎓 ` : ''}
                             <span className="tech-name-last">{last}</span>
                             {first && <span className="tech-name-first"> {first}</span>}
+                            {isMe && <span className="me-badge">★ Moi</span>}
                           </div>
                           {isFOVirtual && originalScene && (
                             <div className="team-meta compact-meta">
@@ -2866,6 +3143,9 @@ function DailyDateBar({
   searchOpen,
   searchValue = '',
   searchMatchCount = 0,
+  activeMatchIdx = 0,
+  onPrevMatch,
+  onNextMatch,
   onOpenSearch,
   onSearchChange,
   onCloseSearch,
@@ -2877,6 +3157,9 @@ function DailyDateBar({
   searchOpen?: boolean;
   searchValue?: string;
   searchMatchCount?: number;
+  activeMatchIdx?: number;
+  onPrevMatch?: () => void;
+  onNextMatch?: () => void;
   onOpenSearch?: () => void;
   onSearchChange?: (val: string) => void;
   onCloseSearch?: () => void;
@@ -2942,6 +3225,10 @@ function DailyDateBar({
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 onCloseSearch?.();
+              } else if (e.key === 'Enter' && searchMatchCount > 1) {
+                e.preventDefault();
+                if (e.shiftKey) onPrevMatch?.();
+                else onNextMatch?.();
               }
             }}
             className="inline-daily-search-input"
@@ -2949,9 +3236,31 @@ function DailyDateBar({
           {searchValue.trim() && (
             <span className={searchMatchCount > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
               {searchMatchCount > 0
-                ? `${searchMatchCount} trouvé${searchMatchCount > 1 ? 's' : ''}`
+                ? (searchMatchCount > 1 ? `${Math.min(activeMatchIdx + 1, searchMatchCount)}/${searchMatchCount}` : '1 trouvé')
                 : '0'}
             </span>
+          )}
+          {searchValue.trim() && searchMatchCount > 1 && onPrevMatch && onNextMatch && (
+            <div className="search-nav-controls">
+              <button
+                type="button"
+                className="search-nav-btn"
+                aria-label="Résultat précédent"
+                title="Précédent (Shift+Entrée)"
+                onClick={onPrevMatch}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="search-nav-btn"
+                aria-label="Résultat suivant"
+                title="Suivant (Entrée)"
+                onClick={onNextMatch}
+              >
+                ↓
+              </button>
+            </div>
           )}
           <button
             type="button"
@@ -2979,10 +3288,39 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
   });
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(() => new Set());
   const [highlightedScene, setHighlightedScene] = useState<string | null>(null);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [onlyActiveNow, setOnlyActiveNow] = useState(false);
+  const [myProfile] = useMyProfile();
+
+  const availableDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) if (r.date) set.add(r.date);
+    return Array.from(set).sort();
+  }, [records]);
+
+  const stepDate = useCallback((delta: number) => {
+    const idx = availableDates.indexOf(date);
+    if (idx === -1) return;
+    const nextIdx = idx + delta;
+    if (nextIdx >= 0 && nextIdx < availableDates.length) {
+      _onDateChange(availableDates[nextIdx]);
+    }
+  }, [availableDates, date, _onDateChange]);
+
+  const dailySwipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: () => stepDate(1),
+    onSwipeRight: () => stepDate(-1),
+    enabled: !selectedEmployee && !showExport && availableDates.length > 1,
+  });
 
   useEffect(() => {
     setCollapsedScenes(new Set());
+    setActiveMatchIdx(0);
   }, [date]);
+
+  useEffect(() => {
+    setActiveMatchIdx(0);
+  }, [dailySearch]);
 
   const toggleTimeline = () => {
     setTimelineCollapsed(prev => {
@@ -3001,31 +3339,63 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
     });
   };
 
-  const handleOpenSearch = () => {
+  const handleOpenSearch = useCallback(() => {
     setSearchExpanded(true);
     setTimeout(() => {
       searchInputRef.current?.focus();
     }, 40);
-  };
+  }, []);
 
-  const handleCloseSearch = (e?: React.MouseEvent) => {
+  const handleCloseSearch = useCallback((e?: React.MouseEvent) => {
     e?.stopPropagation();
     setDailySearch('');
     setSearchExpanded(false);
+    setActiveMatchIdx(0);
     searchInputRef.current?.blur();
-  };
+  }, []);
 
-  const handleSelectEmployee = (emp: string) => {
+  const handleSelectEmployee = useCallback((emp: string) => {
     scrollPos.current = window.scrollY;
     setSelectedEmployee(emp);
-  };
+  }, []);
 
-  const handleBackFromEmployee = () => {
+  const handleBackFromEmployee = useCallback(() => {
     setSelectedEmployee(null);
     setTimeout(() => {
       window.scrollTo({ top: scrollPos.current, behavior: 'instant' });
     }, 0);
-  };
+  }, []);
+
+  useHistoryBack(Boolean(selectedEmployee), handleBackFromEmployee);
+  useHistoryBack(showExport, () => setShowExport(false));
+
+  useEffect(() => {
+    if (selectedEmployee || showExport) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('.export-overlay')) return;
+      const target = e.target as HTMLElement | null;
+      const inEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        handleOpenSearch();
+        return;
+      }
+      if (inEditable) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        handleOpenSearch();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDate(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDate(1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedEmployee, showExport, handleOpenSearch, stepDate]);
 
 
 
@@ -3056,17 +3426,20 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
   const isSearching = !!dailySearch.trim();
 
-  // Scroll to first highlighted match when search changes
+  // Scroll to active highlighted match when search or index changes
   useEffect(() => {
     if (!isSearching || searchMatchingEmployees.size === 0) return;
     const timer = setTimeout(() => {
-      const firstEl = document.querySelector('.compact-team-row.is-highlighted');
-      if (firstEl) {
-        firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 100);
+      const matches = Array.from(document.querySelectorAll('.compact-team-row.is-highlighted'));
+      if (matches.length === 0) return;
+      matches.forEach(el => el.classList.remove('is-active-match'));
+      const clampedIdx = ((activeMatchIdx % matches.length) + matches.length) % matches.length;
+      const target = matches[clampedIdx];
+      target.classList.add('is-active-match');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 90);
     return () => clearTimeout(timer);
-  }, [dailySearch, isSearching, searchMatchingEmployees]);
+  }, [dailySearch, isSearching, searchMatchingEmployees, activeMatchIdx, onlyActiveNow]);
 
   const byScene = useMemo(() => {
     const dateToScenes = new Map<string, Array<{ time: string, clean: string }>>();
@@ -3338,6 +3711,79 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
 
 
+  useEffect(() => {
+    if (!timelineData?.showPlayhead && onlyActiveNow) {
+      setOnlyActiveNow(false);
+    }
+  }, [timelineData?.showPlayhead, onlyActiveNow]);
+
+  const activeNowCount = useMemo(() => {
+    if (!timelineData?.showPlayhead) return 0;
+    const activeSet = new Set<string>();
+    for (const [, recs] of byScene) {
+      for (const rec of recs) {
+        const tStr = (rec as PlanningRecord & { shiftTime?: string }).shiftTime || rec.time;
+        const rng = parseRange(tStr);
+        if (!rng) continue;
+        const s = rng.start;
+        const e = rng.end <= s ? rng.end + 1440 : rng.end;
+        if (timelineData.effNow >= s && timelineData.effNow <= e) {
+          const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
+          activeSet.add(rawEmp);
+        }
+      }
+    }
+    return activeSet.size;
+  }, [byScene, timelineData?.showPlayhead, timelineData?.effNow]);
+
+  const displayedByScene = useMemo(() => {
+    if (!onlyActiveNow || !timelineData?.showPlayhead) return byScene;
+    const effNow = timelineData.effNow;
+    const filtered: typeof byScene = [];
+    for (const [scene, recs] of byScene) {
+      const activeRecs = recs.filter(rec => {
+        const tStr = (rec as PlanningRecord & { shiftTime?: string }).shiftTime || rec.time;
+        const rng = parseRange(tStr);
+        if (!rng) return false;
+        const s = rng.start;
+        const e = rng.end <= s ? rng.end + 1440 : rng.end;
+        return effNow >= s && effNow <= e;
+      });
+      if (activeRecs.length > 0) filtered.push([scene, activeRecs]);
+    }
+    return filtered;
+  }, [byScene, onlyActiveNow, timelineData?.showPlayhead, timelineData?.effNow]);
+
+  const totalHighlightMatches = useMemo(() => {
+    if (!isSearching) return 0;
+    let total = 0;
+    for (const [, recs] of displayedByScene) {
+      for (const rec of recs) {
+        const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
+        if (searchMatchingEmployees.has(rawEmp)) total++;
+      }
+    }
+    return total;
+  }, [displayedByScene, isSearching, searchMatchingEmployees]);
+
+  const stepSearchMatch = useCallback((delta: number) => {
+    if (totalHighlightMatches <= 1) return;
+    setActiveMatchIdx(prev => (prev + delta + totalHighlightMatches) % totalHighlightMatches);
+  }, [totalHighlightMatches]);
+
+  const allScenesCollapsed = useMemo(() => {
+    if (displayedByScene.length === 0) return false;
+    return displayedByScene.every(([scene]) => collapsedScenes.has(scene));
+  }, [displayedByScene, collapsedScenes]);
+
+  const toggleAllScenes = useCallback(() => {
+    setCollapsedScenes(prev => {
+      const everyCollapsed = displayedByScene.length > 0 && displayedByScene.every(([scene]) => prev.has(scene));
+      if (everyCollapsed) return new Set();
+      return new Set(displayedByScene.map(([scene]) => scene));
+    });
+  }, [displayedByScene]);
+
   if (selectedEmployee) {
     return (
       <EmployeeDetail
@@ -3358,14 +3804,17 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
           onDateChange={_onDateChange}
           searchOpen={searchExpanded}
           searchValue={dailySearch}
-          searchMatchCount={searchMatchingEmployees.size}
+          searchMatchCount={totalHighlightMatches}
+          activeMatchIdx={activeMatchIdx}
+          onPrevMatch={() => stepSearchMatch(-1)}
+          onNextMatch={() => stepSearchMatch(1)}
           onOpenSearch={handleOpenSearch}
           onSearchChange={setDailySearch}
           onCloseSearch={handleCloseSearch}
           searchInputRef={searchInputRef}
         />
       </div>
-      <div data-testid="panel-daily" className="modern-daily-panel">
+      <div data-testid="panel-daily" className="modern-daily-panel" {...dailySwipeHandlers}>
         <div className="modern-daily-header">
           <div className="modern-daily-compact-bar">
             {(() => {
@@ -3428,8 +3877,8 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                 </button>
               </div>
 
-              {!timelineCollapsed && (
-                <>
+              <div className={`accordion-collapse ${!timelineCollapsed ? 'is-open' : ''}`} aria-hidden={timelineCollapsed}>
+                <div className="accordion-collapse-inner">
                   <div className="timecode-scale-bar">
                     <span className={`tc-bound tc-bound-start ${timelineData.startOccluded ? 'is-occluded' : ''}`}>
                       {timelineData.minLabel}
@@ -3536,11 +3985,39 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                       </div>
                     )}
                   </div>
-                </>
-              )}
+                </div>
+              </div>
             </div>
           )}
         </div>
+
+        {(Boolean(timelineData?.showPlayhead && activeNowCount > 0) || displayedByScene.length >= 2) && (
+          <div className="daily-quick-bar">
+            {timelineData?.showPlayhead && activeNowCount > 0 ? (
+              <button
+                type="button"
+                className={`btn-active-now-filter ${onlyActiveNow ? 'is-active' : ''}`}
+                aria-pressed={onlyActiveNow}
+                onClick={() => setOnlyActiveNow(v => !v)}
+              >
+                <span className="active-now-dot" aria-hidden="true" />
+                <span>En poste maintenant</span>
+                <span className="active-now-count">{activeNowCount}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            {displayedByScene.length >= 2 && (
+              <button
+                type="button"
+                className="btn-toggle-all-scenes"
+                onClick={toggleAllScenes}
+              >
+                {allScenesCollapsed ? 'Tout déplier ▾' : 'Tout replier ▴'}
+              </button>
+            )}
+          </div>
+        )}
 
         {showExport && (
           <ExportDialog
@@ -3550,15 +4027,21 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
           />
         )}
 
-        {byScene.length === 0 ? (
+        {displayedByScene.length === 0 ? (
           <div className="empty" data-testid="empty-daily">
             <div className="empty-icon"><IconCalendar /></div>
-            <div className="empty-title">{dailySearch.trim() ? "Aucun technicien trouvé" : "Personne présent ce jour"}</div>
-            <div className="empty-sub">{dailySearch.trim() ? `Aucun technicien ne correspond à la recherche "${dailySearch}".` : "Aucun technicien avec une scène planifiée sur cette date."}</div>
+            <div className="empty-title">
+              {onlyActiveNow ? 'Personne en poste à cette heure' : (dailySearch.trim() ? "Aucun technicien trouvé" : "Personne présent ce jour")}
+            </div>
+            <div className="empty-sub">
+              {onlyActiveNow
+                ? 'Désactivez le filtre pour revoir toute la journée.'
+                : (dailySearch.trim() ? `Aucun technicien ne correspond à la recherche "${dailySearch}".` : "Aucun technicien avec une scène planifiée sur cette date.")}
+            </div>
           </div>
         ) : (
           <div className="daily-groups" data-testid="list-daily-scenes">
-            {byScene.map(([scene, sceneRecords], sIndex) => {
+            {displayedByScene.map(([scene, sceneRecords], sIndex) => {
               const scColor = getSceneColor(cleanSceneName(scene));
               const displayScene = formatDisplaySceneName(scene);
               const fmtMinClock = (m: number) => {
@@ -3626,7 +4109,8 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                       <span className={`modern-scene-chevron ${isCollapsed ? 'is-collapsed' : ''}`} aria-hidden="true">▾</span>
                     </div>
                   </button>
-                  {!isCollapsed && (
+                  <div className={`accordion-collapse ${!isCollapsed ? 'is-open' : ''}`} aria-hidden={isCollapsed}>
+                    <div className="accordion-collapse-inner">
                     <div className="compact-list-wrapper expanded">
                       <div className="compact-list" data-testid={`scene-team-${scene}`}>
                         {sceneRecords.map((rec, rIdx) => {
@@ -3657,6 +4141,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
 
                           const rawEmp = extRec.originalEmployeeName || rec.employee;
                           const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
+                          const isMe = isSameEmployee(rawEmp, myProfile);
                           const { last, first } = splitPrettyName(prettyName(rec.employee));
                           const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
                           const showRolePill = isFO || (!!cleanedRole && cleanedRole.toLowerCase() !== 'tech');
@@ -3679,7 +4164,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                                 </div>
                               )}
                               <div
-                                className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
+                                className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
                                 role="button"
                                 tabIndex={0}
                                 data-testid={`scene-tech-${scene}-${rec.employee}`}
@@ -3698,6 +4183,7 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                                     {isFOVirtual ? `🎓 ` : ''}
                                     <span className="tech-name-last">{last}</span>
                                     {first && <span className="tech-name-first"> {first}</span>}
+                                    {isMe && <span className="me-badge">★ Moi</span>}
                                   </div>
                                   {isFOVirtual && originalScene && (
                                     <div className="team-meta compact-meta">
@@ -3746,7 +4232,8 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
                         })}
                       </div>
                     </div>
-                  )}
+                    </div>
+                  </div>
                 </section>
               );
             })}
@@ -3841,27 +4328,52 @@ function DatePicker({
       <div className="modern-date-divider" aria-hidden="true" />
 
       <div ref={scrollRef} className="date-row modern-date-row" role="tablist" data-testid="date-row">
-        {dates.map(d => {
+        {dates.map((d, idx) => {
           const sel = d === date;
           const isTodayPill = d === todayIso;
           const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/);
           const dn = m ? m[3] : d;
-          const day = records.find(r => r.date === d)?.day ?? '';
+          const monthNum = m ? m[2] : '';
+          const recForDay = records.find(r => r.date === d);
+          const day = recForDay?.day ?? '';
           const dayShort = DAY_FR_SHORT[day] ?? '';
+          const weekMatch = recForDay?.weekLabel?.match(/Sem(?:aine)?\.?\s*(\d{1,2})/i);
+          const weekNum = weekMatch ? weekMatch[1].padStart(2, '0') : '';
+
+          let sepLabel: string | null = null;
+          if (idx > 0) {
+            const prevD = dates[idx - 1];
+            const prevRec = records.find(r => r.date === prevD);
+            const prevMonth = prevD.match(/^(\d{4})-(\d{2})-(\d{2})$/)?.[2] || '';
+            const prevWeekMatch = prevRec?.weekLabel?.match(/Sem(?:aine)?\.?\s*(\d{1,2})/i);
+            const prevWeekNum = prevWeekMatch ? prevWeekMatch[1].padStart(2, '0') : '';
+            if (weekNum && prevWeekNum && weekNum !== prevWeekNum) {
+              sepLabel = `S${weekNum}`;
+            } else if (!weekNum && monthNum && prevMonth && monthNum !== prevMonth) {
+              sepLabel = (MONTH_FR[monthNum] || monthNum).replace('.', '').toUpperCase();
+            }
+          }
+
           return (
-            <button
-              key={d}
-              type="button"
-              role="tab"
-              aria-selected={sel}
-              className={`modern-date-pill ${isTodayPill ? 'is-today-pill' : ''}`}
-              data-testid={`date-pill-${d}`}
-              onClick={() => onChange(d)}
-            >
-              <span className="modern-dp-day">{dayShort}</span>
-              <span className="modern-dp-num">{dn}</span>
-              {isTodayPill && <span className="modern-dp-today-dot" aria-hidden="true" />}
-            </button>
+            <div key={d} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              {sepLabel && (
+                <span className="modern-dp-week-sep" aria-hidden="true">
+                  {sepLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sel}
+                className={`modern-date-pill ${isTodayPill ? 'is-today-pill' : ''}`}
+                data-testid={`date-pill-${d}`}
+                onClick={() => onChange(d)}
+              >
+                <span className="modern-dp-day">{dayShort}</span>
+                <span className="modern-dp-num">{dn}</span>
+                {isTodayPill && <span className="modern-dp-today-dot" aria-hidden="true" />}
+              </button>
+            </div>
           );
         })}
       </div>
@@ -3899,11 +4411,7 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
   const [selectedScene, setSelectedScene] = useState<string>('ALL');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeKey(true, onClose);
 
   const handleExport = async () => {
     if (busy) return;
@@ -3911,6 +4419,7 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
     try {
       if (mode === 'day') {
         await exportDayPdf(date, records);
+        showToast({ tone: 'success', message: `PDF journée exporté (${formatDateLong(date)})` });
       } else if (mode === 'scene' && selectedScene) {
         if (selectedScene === 'ALL') {
           for (const s of scenes) {
@@ -3918,16 +4427,19 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
             // small delay to prevent browser from blocking multiple downloads
             await new Promise(r => setTimeout(r, 500));
           }
+          showToast({ tone: 'success', message: `${scenes.length} PDF de scènes exportés` });
         } else {
           await exportScenePdf(selectedScene, records);
+          showToast({ tone: 'success', message: `PDF scène exporté (${formatDisplaySceneName(selectedScene)})` });
         }
       } else if (mode === 'global') {
         await exportGlobalRecapPdf(records);
+        showToast({ tone: 'success', message: 'PDF vue globale exporté' });
       }
       onClose();
     } catch (e) {
       console.error('PDF export failed', e);
-      alert('Une erreur est survenue lors de l’export PDF. Veuillez vérifier les autorisations de votre navigateur.');
+      showToast({ tone: 'error', message: 'Erreur lors de l’export PDF.' });
     } finally {
       setBusy(false);
     }
@@ -4127,6 +4639,11 @@ function BugReportModal({ onClose }: { onClose: () => void }) {
     } catch {
       return [];
     }
+  });
+
+  useEscapeKey(true, () => {
+    if (previewImage) setPreviewImage(null);
+    else onClose();
   });
 
   const handleLogoClick = () => {
@@ -5001,6 +5518,10 @@ function SquadMatrixModal({
   const storageKey = isCompareMode ? COMPARE_STORAGE_KEY : SQUAD_STORAGE_KEY;
 
   const [selectedCell, setSelectedCell] = useState<{ techId: string; date: string } | null>(null);
+  useEscapeKey(true, () => {
+    if (selectedCell) setSelectedCell(null);
+    else onClose();
+  });
   const [members, setMembers] = useState<SquadMemberDef[]>(() => {
     try {
       const saved = localStorage.getItem(storageKey);

@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type React from 'react';
+
+/* ==========================================================================
+   TOAST NOTIFICATION STORE
+   ========================================================================== */
+
+export type ToastTone = 'info' | 'success' | 'warn' | 'error';
+
+export interface ToastMessage {
+  id: number;
+  message: string;
+  tone: ToastTone;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+let toastSeq = 1;
+let activeToasts: ToastMessage[] = [];
+const toastTimers = new Map<number, number>();
+const toastListeners = new Set<(list: ToastMessage[]) => void>();
+
+function emitToasts() {
+  const snap = activeToasts.slice();
+  toastListeners.forEach(fn => fn(snap));
+}
+
+export function dismissToast(id: number) {
+  const t = toastTimers.get(id);
+  if (t !== undefined) {
+    window.clearTimeout(t);
+    toastTimers.delete(id);
+  }
+  const prevLen = activeToasts.length;
+  activeToasts = activeToasts.filter(item => item.id !== id);
+  if (activeToasts.length !== prevLen) {
+    emitToasts();
+  }
+}
+
+export function showToast(opts: {
+  message: string;
+  tone?: ToastTone;
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}): number {
+  const id = toastSeq++;
+  const duration = opts.durationMs ?? (opts.actionLabel ? 6000 : 3600);
+  const item: ToastMessage = {
+    id,
+    message: opts.message,
+    tone: opts.tone ?? 'info',
+    actionLabel: opts.actionLabel,
+    onAction: opts.onAction,
+  };
+
+  // Clear previous toasts to keep UI clean on mobile
+  for (const prev of activeToasts) {
+    const oldTimer = toastTimers.get(prev.id);
+    if (oldTimer !== undefined) {
+      window.clearTimeout(oldTimer);
+      toastTimers.delete(prev.id);
+    }
+  }
+  activeToasts = [item];
+  emitToasts();
+
+  if (duration > 0) {
+    const timer = window.setTimeout(() => {
+      dismissToast(id);
+    }, duration);
+    toastTimers.set(id, timer);
+  }
+  return id;
+}
+
+export function useToasts(): ToastMessage[] {
+  const [list, setList] = useState<ToastMessage[]>(activeToasts);
+  useEffect(() => {
+    toastListeners.add(setList);
+    setList(activeToasts);
+    return () => {
+      toastListeners.delete(setList);
+    };
+  }, []);
+  return list;
+}
+
+/* ==========================================================================
+   MY PROFILE (★) FAVORITE STORE
+   ========================================================================== */
+
+const MY_PROFILE_STORAGE_KEY = 'sfx_my_profile_v1';
+
+export function normalizeEmpKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isSameEmployee(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return normalizeEmpKey(a) === normalizeEmpKey(b);
+}
+
+let cachedProfile: string | null | undefined = undefined;
+const profileListeners = new Set<(val: string | null) => void>();
+
+function readProfile(): string | null {
+  if (cachedProfile !== undefined) return cachedProfile;
+  try {
+    const val = localStorage.getItem(MY_PROFILE_STORAGE_KEY);
+    cachedProfile = val && val.trim() ? val : null;
+  } catch {
+    cachedProfile = null;
+  }
+  return cachedProfile;
+}
+
+export function setMyProfileGlobal(name: string | null) {
+  const clean = name && name.trim() ? name.trim() : null;
+  cachedProfile = clean;
+  try {
+    if (clean) localStorage.setItem(MY_PROFILE_STORAGE_KEY, clean);
+    else localStorage.removeItem(MY_PROFILE_STORAGE_KEY);
+  } catch {}
+  profileListeners.forEach(fn => fn(clean));
+}
+
+export function useMyProfile(): [string | null, (name: string | null) => void] {
+  const [profile, setProfile] = useState<string | null>(() => readProfile());
+  useEffect(() => {
+    profileListeners.add(setProfile);
+    setProfile(readProfile());
+    return () => {
+      profileListeners.delete(setProfile);
+    };
+  }, []);
+  return [profile, setMyProfileGlobal];
+}
+
+/* ==========================================================================
+   BROWSER / MOBILE BACK BUTTON SYNC (history.pushState)
+   ========================================================================== */
+
+interface HistoryLayer {
+  id: string;
+  close: () => void;
+}
+
+const layerStack: HistoryLayer[] = [];
+let ignorePopCount = 0;
+let historySeq = 1;
+let popListenerAttached = false;
+
+function handleGlobalPopState() {
+  if (ignorePopCount > 0) {
+    ignorePopCount--;
+    return;
+  }
+  const top = layerStack.pop();
+  if (top) {
+    top.close();
+  }
+}
+
+function ensurePopListener() {
+  if (popListenerAttached || typeof window === 'undefined') return;
+  window.addEventListener('popstate', handleGlobalPopState);
+  popListenerAttached = true;
+}
+
+export function useHistoryBack(isOpen: boolean, onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    ensurePopListener();
+
+    const id = `sfx-layer-${historySeq++}`;
+    let closedByPop = false;
+
+    const layer: HistoryLayer = {
+      id,
+      close: () => {
+        closedByPop = true;
+        onCloseRef.current();
+      },
+    };
+
+    layerStack.push(layer);
+    try {
+      window.history.pushState({ ...(window.history.state || {}), sfxLayerId: id }, '');
+    } catch {}
+
+    return () => {
+      const idx = layerStack.findIndex(l => l.id === id);
+      if (idx !== -1) {
+        layerStack.splice(idx, 1);
+      }
+      if (!closedByPop && window.history.state?.sfxLayerId === id) {
+        ignorePopCount++;
+        try {
+          window.history.back();
+        } catch {
+          ignorePopCount = Math.max(0, ignorePopCount - 1);
+        }
+      }
+    };
+  }, [isOpen]);
+}
+
+/* ==========================================================================
+   ESCAPE KEY HOOK
+   ========================================================================== */
+
+export function useEscapeKey(isOpen: boolean, onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+}
+
+/* ==========================================================================
+   HORIZONTAL SWIPE GESTURE HOOK
+   ========================================================================== */
+
+const SWIPE_IGNORE_SELECTOR =
+  '.date-row, .timecode-tracks-box, .squad-table-wrap, .cal-scroll, .sources-strip, input, textarea, select, [data-no-swipe="true"]';
+
+export function useHorizontalSwipe({
+  onSwipeLeft,
+  onSwipeRight,
+  enabled = true,
+}: {
+  onSwipeLeft?: () => void;
+  onSwipeRight?: () => void;
+  enabled?: boolean;
+}) {
+  const startRef = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  const onTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      if (!enabled || e.touches.length !== 1) {
+        startRef.current = null;
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest(SWIPE_IGNORE_SELECTOR)) {
+        startRef.current = null;
+        return;
+      }
+      const touch = e.touches[0];
+      startRef.current = { x: touch.clientX, y: touch.clientY, t: Date.now() };
+    },
+    [enabled]
+  );
+
+  const onTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      const start = startRef.current;
+      startRef.current = null;
+      if (!enabled || !start || e.changedTouches.length !== 1) return;
+
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      const elapsed = Date.now() - start.t;
+
+      if (elapsed > 650) return;
+      if (Math.abs(dx) < 65) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+
+      if (dx < 0) {
+        onSwipeLeft?.();
+      } else {
+        onSwipeRight?.();
+      }
+    },
+    [enabled, onSwipeLeft, onSwipeRight]
+  );
+
+  return { onTouchStart, onTouchEnd };
+}
