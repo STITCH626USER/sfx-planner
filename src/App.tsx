@@ -604,7 +604,7 @@ function DlpShowsPanel() {
             Aucun spectacle ne correspond aux critères sélectionnés.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="dlp-shows-grid">
             {filteredShows.map(show => {
               const isRelache = show.isRelache;
               const isEnded = !!show.isEnded;
@@ -883,6 +883,33 @@ export default function App() {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
   const [previousTab, setPreviousTab] = useState<Tab>('daily');
+  const [jumpSceneReq, setJumpSceneReq] = useState<{ scene: string; seq: number } | null>(null);
+
+  const sidebarDailyScenes = useMemo(() => {
+    if (!dailyDate) return [];
+    const groups = new Map<string, number>();
+    for (const r of records) {
+      if (r.date !== dailyDate || r.time === 'OFF') continue;
+      const gName = isTrainingScene(r.scene) ? 'Formations' : cleanSceneName(r.scene);
+      groups.set(gName, (groups.get(gName) || 0) + 1);
+    }
+    return Array.from(groups.entries())
+      .sort((a, b) => {
+        const aFO = isTrainingScene(a[0]);
+        const bFO = isTrainingScene(b[0]);
+        if (aFO && !bFO) return 1;
+        if (!aFO && bFO) return -1;
+        const diff = b[1] - a[1];
+        if (diff !== 0) return diff;
+        return a[0].localeCompare(b[0], 'fr');
+      })
+      .map(([scene, count]) => ({
+        scene,
+        displayName: formatDisplaySceneName(scene),
+        accent: getSceneColor(cleanSceneName(scene)).accent,
+        count,
+      }));
+  }, [records, dailyDate]);
 
   useEscapeKey(showResetConfirm, () => setShowResetConfirm(false));
   useEscapeKey(showLegalMentions, () => setShowLegalMentions(false));
@@ -1582,54 +1609,75 @@ export default function App() {
         />
 
         {sources.length > 0 && (
-          <div className={`sources-strip ${showSourcesDrawer ? 'is-open' : 'is-collapsed-mobile'}`} data-testid="sources-strip">
-            {[...sources]
-              .sort((a, b) => shortName(a.name).localeCompare(shortName(b.name), 'fr', { numeric: true }))
-              .map(s => (
-                <span className="source-pill" key={s.name} data-testid={`source-${s.name}`}>
-                  <span className="dot" />
-                  <span className="source-pill-name" title={s.name}>{shortName(s.name)}</span>
-                  <span className="source-pill-count">· {s.recordCount}</span>
-                  <button
-                    aria-label={`Retirer ${s.name}`}
-                    data-testid={`btn-remove-${s.name}`}
-                    onClick={() => removeSource(s.name)}
-                  >×</button>
-                </span>
-              ))}
+          <div className={`sidebar-sources-block ${showSourcesDrawer ? 'is-open' : 'is-collapsed-mobile'}`}>
+            <div className="sidebar-section-label">
+              <span>Semaines importées</span>
+              <span className="sidebar-section-count">{sources.length}</span>
+            </div>
+            <div className={`sources-strip ${showSourcesDrawer ? 'is-open' : 'is-collapsed-mobile'}`} data-testid="sources-strip">
+              {[...sources]
+                .sort((a, b) => shortName(a.name).localeCompare(shortName(b.name), 'fr', { numeric: true }))
+                .map(s => (
+                  <span className="source-pill" key={s.name} data-testid={`source-${s.name}`}>
+                    <span className="dot" />
+                    <span className="source-pill-name" title={s.name}>{shortName(s.name)}</span>
+                    <span className="source-pill-count">· {s.recordCount}</span>
+                    <button
+                      aria-label={`Retirer ${s.name}`}
+                      data-testid={`btn-remove-${s.name}`}
+                      onClick={() => removeSource(s.name)}
+                    >×</button>
+                  </span>
+                ))}
+            </div>
           </div>
         )}
 
-        {tab !== 'shows' ? (
-          <div className="sidebar-nav-block" style={{ marginTop: sources.length > 0 ? 6 : 10, marginBottom: 8 }}>
-            <nav className="seg" role="tablist" aria-label="Catégories">
-              <button
-                role="tab"
-                aria-selected={tab === 'recherche'}
-                data-testid="tab-recherche"
-                title="Planning individuel"
-                aria-label="Planning individuel"
-                onClick={() => setTab('recherche')}
-              >
-                <IconUser />
-                <span className="tab-label-full">Planning individuel</span>
-                <span className="tab-label-short">Individuel</span>
-              </button>
-              <button
-                role="tab"
-                aria-selected={tab === 'daily'}
-                data-testid="tab-daily"
-                onClick={() => setTab('daily')}
-              >
-                <IconCalendar />
-                <span className="tab-label-full">Vue globale</span>
-                <span className="tab-label-short">Vue globale</span>
-              </button>
-            </nav>
-          </div>
-        ) : (
-          <div className="sidebar-nav-block" style={{ marginTop: sources.length > 0 ? 6 : 10, marginBottom: 8 }}>
-            <div style={{ padding: '2px 4px' }}>
+        <div className="sidebar-nav-block" style={{ marginTop: sources.length > 0 ? 4 : 8, marginBottom: 4 }}>
+          <nav className={`seg ${tab === 'shows' ? 'is-shows-active' : ''}`} role="tablist" aria-label="Catégories">
+            <button
+              role="tab"
+              aria-selected={tab === 'recherche'}
+              data-testid="tab-recherche"
+              title="Planning individuel"
+              aria-label="Planning individuel"
+              onClick={() => setTab('recherche')}
+            >
+              <IconUser />
+              <span className="tab-label-full">Planning individuel</span>
+              <span className="tab-label-short">Individuel</span>
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'daily'}
+              data-testid="tab-daily"
+              onClick={() => setTab('daily')}
+            >
+              <IconCalendar />
+              <span className="tab-label-full">Vue globale</span>
+              <span className="tab-label-short">Vue globale</span>
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'shows'}
+              className="sidebar-shows-tab"
+              data-testid="tab-shows"
+              onClick={() => {
+                if (tab !== 'shows') setPreviousTab(tab);
+                setTab('shows');
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span className="tab-label-full">Shows &amp; Météo</span>
+              <span className="tab-label-short">Shows</span>
+            </button>
+          </nav>
+
+          {tab === 'shows' && (
+            <div className="mobile-shows-back" style={{ padding: '2px 4px', marginTop: 6 }}>
               <button
                 type="button"
                 className="btn-back"
@@ -1639,8 +1687,42 @@ export default function App() {
                 <IconArrowLeft /> Retour planning
               </button>
             </div>
+          )}
+        </div>
+
+        {tab === 'daily' && sidebarDailyScenes.length > 0 && (
+          <div className="sidebar-scenes-panel" aria-label="Accès rapide aux scènes du jour">
+            <div className="sidebar-section-label">
+              <span>Scènes du jour</span>
+              <span className="sidebar-section-count">{sidebarDailyScenes.length}</span>
+            </div>
+            <div className="sidebar-scenes-list">
+              {sidebarDailyScenes.map(sp => (
+                <button
+                  key={sp.scene}
+                  type="button"
+                  className="sidebar-scene-item"
+                  onClick={() => setJumpSceneReq({ scene: sp.scene, seq: Date.now() })}
+                >
+                  <span className="sidebar-scene-dot" style={{ background: sp.accent }} aria-hidden="true" />
+                  <span className="sidebar-scene-name">{sp.displayName}</span>
+                  <span className="sidebar-scene-count">{sp.count}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
+
+        <div className="sidebar-footer-meta">
+          <div className="sidebar-ukg-note">
+            <span aria-hidden="true">⚠️</span> Contrôle obligatoire sur UKG personnel.
+          </div>
+          <div className="sidebar-footer-links">
+            <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={() => setShowBugModal(true)}>Signaler un bug</button>
+          </div>
+        </div>
       </aside>
 
 
@@ -1672,7 +1754,7 @@ export default function App() {
           ) : tab === 'recherche' ? (
             <RecherchePanel records={records} activeDate={dailyDate} />
           ) : (
-            <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} />
+            <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} jumpSceneReq={jumpSceneReq} />
           )}
         </div>
 
@@ -2024,6 +2106,7 @@ function shortName(n: string): string {
   name = name.replace(/sem/i, 'S');
   name = name.replace(/[\s\-_]+/g, ' ').trim();
   name = name.replace(/s\s*(\d+)/i, 'S$1');
+  name = name.replace(/\.+$/, '').trim();
   return name || n;
 }
 
@@ -2193,6 +2276,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
         )}
       </form>
 
+      <div className={`recherche-quick-grid ${pinnedEmployee && !query.trim() ? 'has-two' : ''}`}>
       {pinnedEmployee && !query.trim() && (
         <div className="my-profile-card animate-fade-in" data-testid="card-my-profile">
           <button
@@ -2251,6 +2335,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
           <span className="row-arrow"><IconChevron /></span>
         </div>
       </button>
+      </div>
 
       {showCompareModal && (
         <SquadMatrixModal
@@ -3491,7 +3576,17 @@ function DailyDateBar({
   );
 }
 
-function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: PlanningRecord[]; date: string; onDateChange: (d: string) => void }) {
+function DailyPanel({
+  records,
+  date,
+  onDateChange: _onDateChange,
+  jumpSceneReq,
+}: {
+  records: PlanningRecord[];
+  date: string;
+  onDateChange: (d: string) => void;
+  jumpSceneReq?: { scene: string; seq: number } | null;
+}) {
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
   const scrollPos = useRef(0);
   const [showExport, setShowExport] = useState(false);
@@ -3506,6 +3601,31 @@ function DailyPanel({ records, date, onDateChange: _onDateChange }: { records: P
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [onlyActiveNow, setOnlyActiveNow] = useState(false);
   const [myProfile] = useMyProfile();
+
+  useEffect(() => {
+    if (!jumpSceneReq) return;
+    const { scene } = jumpSceneReq;
+    setSelectedEmployee(null);
+    setOnlyActiveNow(false);
+    setCollapsedScenes(prev => {
+      if (!prev.has(scene)) return prev;
+      const next = new Set(prev);
+      next.delete(scene);
+      return next;
+    });
+    setHighlightedScene(scene);
+    const hlTimer = window.setTimeout(() => {
+      setHighlightedScene(cur => (cur === scene ? null : cur));
+    }, 1500);
+    const scTimer = window.setTimeout(() => {
+      const el = document.querySelector(`[data-testid="scene-group-${scene}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 70);
+    return () => {
+      window.clearTimeout(hlTimer);
+      window.clearTimeout(scTimer);
+    };
+  }, [jumpSceneReq]);
 
   const availableDates = useMemo(() => {
     const set = new Set<string>();
