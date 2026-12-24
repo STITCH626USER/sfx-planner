@@ -2816,11 +2816,13 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
   const canOpenScene = !!allRecords;
 
   return (
-    <div data-testid="panel-employee">
-      <button className="btn-back" onClick={onBack} data-testid="btn-back-employees">
-        <IconArrowLeft /> Retour
-      </button>
-      <div className="employee-hero-card" style={{ marginTop: 8, marginBottom: 16 }}>
+    <div data-testid="panel-employee" className="employee-detail-panel">
+      <div className="employee-back-row">
+        <button className="btn-back" onClick={onBack} data-testid="btn-back-employees">
+          <IconArrowLeft /> Retour
+        </button>
+      </div>
+      <div className="employee-hero-card" style={{ marginTop: 0, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="employee-hero-name" data-testid="text-employee-name">
@@ -4323,6 +4325,20 @@ function DailyPanel({
     return displayedByScene.every(([scene]) => collapsedScenes.has(scene));
   }, [displayedByScene, collapsedScenes]);
 
+  const myTodayScenes = useMemo(() => {
+    const set = new Set<string>();
+    if (!myProfile) return set;
+    for (const [scene, recs] of byScene) {
+      if (recs.some(rec => {
+        const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
+        return isSameEmployee(rawEmp, myProfile);
+      })) {
+        set.add(scene);
+      }
+    }
+    return set;
+  }, [byScene, myProfile]);
+
   const toggleAllScenes = useCallback(() => {
     setCollapsedScenes(prev => {
       const everyCollapsed = displayedByScene.length > 0 && displayedByScene.every(([scene]) => prev.has(scene));
@@ -4414,14 +4430,25 @@ function DailyPanel({
                   <span className="tc-ruler-range">{timelineData.minLabel}–{timelineData.maxLabel}</span>
                   <span className="tc-ruler-count">· {timelineData.spans.length} scènes</span>
                 </div>
-                <button
-                  type="button"
-                  className="tc-collapse-btn"
-                  onClick={toggleTimeline}
-                  aria-expanded={!timelineCollapsed}
-                >
-                  {timelineCollapsed ? 'Afficher ▾' : 'Masquer ▴'}
-                </button>
+                <div className="tc-ruler-actions">
+                  {displayedByScene.length >= 2 && (
+                    <button
+                      type="button"
+                      className="btn-toggle-all-scenes"
+                      onClick={toggleAllScenes}
+                    >
+                      {allScenesCollapsed ? 'Tout déplier ▾' : 'Tout replier ▴'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="tc-collapse-btn"
+                    onClick={toggleTimeline}
+                    aria-expanded={!timelineCollapsed}
+                  >
+                    {timelineCollapsed ? 'Afficher ▾' : 'Masquer ▴'}
+                  </button>
+                </div>
               </div>
 
               <div className={`accordion-collapse ${!timelineCollapsed ? 'is-open' : ''}`} aria-hidden={timelineCollapsed}>
@@ -4499,17 +4526,21 @@ function DailyPanel({
                               timelineData.showPlayhead &&
                               timelineData.effNow >= seg.start &&
                               timelineData.effNow <= seg.end;
+                            const isMyScene = idx === 0 && myTodayScenes.has(sp.scene);
                             return (
                               <div
                                 key={idx}
-                                className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''}`}
+                                className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''} ${myTodayScenes.has(sp.scene) ? 'is-my-scene' : ''}`}
                                 style={{
                                   left: `${leftPct}%`,
                                   width: `${widthPct}%`,
                                   '--tc-color': sp.accent,
                                 } as React.CSSProperties}
                               >
-                                <span className="tc-segment-label">{sp.displayName}</span>
+                                <span className="tc-segment-label">
+                                  {isMyScene && <span className="tc-segment-star" title="Votre scène aujourd'hui">★</span>}
+                                  {sp.displayName}
+                                </span>
                                 {idx === 0 && widthPct >= 20 && (
                                   <span className="tc-segment-count">{sp.techCount}</span>
                                 )}
@@ -4538,7 +4569,7 @@ function DailyPanel({
           )}
         </div>
 
-        {(Boolean(timelineData?.showPlayhead && activeNowCount > 0) || displayedByScene.length >= 2) && (
+        {(Boolean(timelineData?.showPlayhead && activeNowCount > 0) || (!timelineData && displayedByScene.length >= 2)) && (
           <div className="daily-quick-bar">
             {timelineData?.showPlayhead && activeNowCount > 0 ? (
               <button
@@ -4554,7 +4585,7 @@ function DailyPanel({
             ) : (
               <span />
             )}
-            {displayedByScene.length >= 2 && (
+            {!timelineData && displayedByScene.length >= 2 && (
               <button
                 type="button"
                 className="btn-toggle-all-scenes"
@@ -4894,10 +4925,15 @@ function DatePicker({
             const prevMonth = prevD.match(/^(\d{4})-(\d{2})-(\d{2})$/)?.[2] || '';
             const prevWeekMatch = prevRec?.weekLabel?.match(/Sem(?:aine)?\.?\s*(\d{1,2})/i);
             const prevWeekNum = prevWeekMatch ? prevWeekMatch[1].padStart(2, '0') : '';
-            if (weekNum && prevWeekNum && weekNum !== prevWeekNum) {
+            const monthChanged = Boolean(monthNum && prevMonth && monthNum !== prevMonth);
+            const weekChanged = Boolean(weekNum && prevWeekNum && weekNum !== prevWeekNum);
+            const monthLabel = (MONTH_FR[monthNum] || monthNum).replace('.', '').toUpperCase();
+            if (monthChanged && weekChanged) {
+              sepLabel = `${monthLabel} · S${weekNum}`;
+            } else if (weekChanged) {
               sepLabel = `S${weekNum}`;
-            } else if (!weekNum && monthNum && prevMonth && monthNum !== prevMonth) {
-              sepLabel = (MONTH_FR[monthNum] || monthNum).replace('.', '').toUpperCase();
+            } else if (monthChanged) {
+              sepLabel = monthLabel;
             }
           }
 

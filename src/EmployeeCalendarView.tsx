@@ -243,6 +243,8 @@ export function EmployeeCalendarView({
                           const clean = cleanSceneName(scene);
                           const display = formatDisplaySceneName(scene);
                           const color = getSceneColor(clean);
+                          const sceneRec = recs.find(r => r.scene === scene && r.time !== 'OFF');
+                          const sceneTime = sceneRec ? (sceneRec.shiftTime || sceneRec.time) : '';
 
                           return (
                             <div
@@ -253,11 +255,14 @@ export function EmployeeCalendarView({
                                 '--scene-bg': color.bg,
                                 '--scene-text': color.text,
                               } as React.CSSProperties}
-                              title={isFO ? `Formation (${display})` : display}
+                              title={isFO ? `Formation (${display})${sceneTime ? ` · ${sceneTime}` : ''}` : `${display}${sceneTime ? ` · ${sceneTime}` : ''}`}
                             >
                               <span className="cal-scene-name">
                                 {isFO ? `🎓 ${display}` : display}
                               </span>
+                              {sceneTime && (
+                                <span className="cal-scene-time">{sceneTime}</span>
+                              )}
                             </div>
                           );
                         })

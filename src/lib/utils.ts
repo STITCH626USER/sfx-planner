@@ -361,15 +361,22 @@ export function cleanRoleLabel(role: string): string {
   if (/^chef\s*de\s*tir/i.test(r)) return 'Chef de Tir';
   if (/^pupitreur(\s+sfx)?\b/i.test(r)) return 'Pupitreur';
   if (/^r[eé]gie\s*sfx?$/i.test(r)) return 'Régie SFX';
+  if (/^r[eé]gisseur\b/i.test(r)) return r.replace(/^r[eé]gisseur/i, 'Régisseur');
   if (/^tech\s+sfx\s+/i.test(r)) {
     const suffix = r.replace(/^tech\s+sfx\s+/i, '').trim();
-    return suffix.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+    return suffix
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\bregisseur\b/gi, 'Régisseur')
+      .replace(/\bsecu\b/gi, 'Sécu')
+      .trim();
   }
   if (/^tech\s+(secu|ponton|bassin)/i.test(r)) {
-    return r.replace(/^tech\s+/i, '').trim();
+    return r.replace(/^tech\s+/i, '').replace(/\bsecu\b/gi, 'Sécu').trim();
   }
   if (/^asstcoordinateur$/i.test(r)) return 'Asst Coord';
-  return r;
+  return r
+    .replace(/\bregisseur\b/gi, 'Régisseur')
+    .replace(/\bsecu\b/gi, 'Sécu');
 }
 
 export function getRoleBadgeStyle(role: string): { bg: string; color: string; border: string } {

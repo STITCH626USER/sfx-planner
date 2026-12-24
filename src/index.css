@@ -11074,11 +11074,13 @@ nav.seg button[aria-selected="true"] {
 }
 
 .compact-team-row.is-my-profile {
-  background: rgba(251, 191, 36, 0.06);
+  background: rgba(251, 191, 36, 0.08);
+  box-shadow: inset 3px 0 0 #f59e0b;
 }
 
 :root[data-theme="light"] .compact-team-row.is-my-profile {
   background: #fffbeb;
+  box-shadow: inset 3px 0 0 #d97706;
 }
 
 /* Employee Hero Actions (★, .ics, PDF) */
@@ -12611,7 +12613,8 @@ nav.seg button[aria-selected="true"] {
 
 @media (min-width: 1024px) {
   .readability-backdrop {
-    padding: 86px 0 0 296px;
+    justify-content: flex-end;
+    padding: 20px 28px 0 0;
   }
 }
 
@@ -12916,7 +12919,99 @@ nav.seg button[aria-selected="true"] {
 .dlp-hour-time,
 .dlp-wind-val,
 .dlp-next-countdown,
-.cal-popover-shift-banner .shift-time {
+.cal-popover-shift-banner .shift-time,
+.cal-scene-time {
   font-variant-numeric: tabular-nums lining-nums !important;
   font-feature-settings: "tnum" 1, "lnum" 1, "zero" 0 !important;
+}
+
+/* ==========================================================================
+   SCREENSHOT POLISH PASS
+   - Calendar inline shift times (desktop)
+   - EmployeeDetail top clearance
+   - Compact Amplitude ruler actions (Tout replier beside Masquer)
+   - Own-scene ★ marker on Amplitude timeline
+   - Desktop sidebar clock breathing room
+   ========================================================================== */
+
+.cal-scene-time {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .cal-scene-time {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 13.5px);
+    font-weight: 600;
+    color: rgba(226, 232, 240, 0.78);
+    margin-top: 1px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :root[data-theme="light"] .cal-scene-time {
+    color: #475569;
+  }
+}
+
+.employee-detail-panel {
+  padding-top: 4px;
+}
+
+.employee-back-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tc-ruler-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tc-ruler-actions .btn-toggle-all-scenes {
+  margin-left: 0;
+  padding: 4px 9px;
+  font-size: 11px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.tc-track-segment.is-my-scene {
+  box-shadow: 0 0 0 1.5px rgba(251, 191, 36, 0.75), 0 2px 10px rgba(245, 158, 11, 0.25) !important;
+}
+
+.tc-segment-star {
+  color: #fbbf24;
+  margin-right: 4px;
+  font-size: 10.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="light"] .tc-segment-star {
+  color: #d97706;
+  text-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  .app-header-actions .ma3-console-clock {
+    padding: 0 7px !important;
+    gap: 5px !important;
+  }
+
+  .app-header-actions .ma3-clock-time {
+    font-size: 11.5px !important;
+    letter-spacing: 0.02em !important;
+  }
+
+  .app-header-actions .ma3-clock-tag {
+    font-size: 9px !important;
+    padding: 1px 4px !important;
+    letter-spacing: 0.03em !important;
+  }
 }
