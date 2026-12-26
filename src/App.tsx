@@ -296,6 +296,7 @@ function DlpShowsPanel() {
     return n.getHours() * 60 + n.getMinutes();
   });
   const weatherScrollRef = useRef<HTMLDivElement>(null);
+  const lastFetchedAtRef = useRef<number>(0);
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -313,8 +314,8 @@ function DlpShowsPanel() {
     });
   };
 
-  const loadData = useCallback(async (forceRefresh = false) => {
-    setLoading(true);
+  const loadData = useCallback(async (forceRefresh = false, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [showsData, weatherData] = await Promise.all([
         fetchDlpShows(forceRefresh),
@@ -325,17 +326,43 @@ function DlpShowsPanel() {
       setLastUpdated(showsData.lastUpdated);
       setIsOffline(showsData.isOffline);
       setWeather(weatherData);
-      if (forceRefresh) {
+      lastFetchedAtRef.current = Date.now();
+      if (forceRefresh && !silent) {
         setSelectedHourStr(null);
         showToast({ tone: 'success', message: 'Horaires et météo actualisés', durationMs: 2400 });
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadData(false);
+  }, [loadData]);
+
+  // Silent auto-refresh every 10 minutes while visible
+  useEffect(() => {
+    const TEN_MIN = 10 * 60 * 1000;
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadData(true, true);
+      }
+    }, TEN_MIN);
+
+    const onVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        lastFetchedAtRef.current > 0 &&
+        Date.now() - lastFetchedAtRef.current >= TEN_MIN
+      ) {
+        loadData(true, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [loadData]);
 
   // Horizontal mouse-wheel scroll for desktop on hourly weather bar
@@ -450,6 +477,10 @@ function DlpShowsPanel() {
               <div style={{ fontSize: 12, color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 3, flexWrap: 'wrap' }}>
                 <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
                 <span>Màj {lastUpdated || 'en cours…'}</span>
+                <span className="dlp-auto-refresh-pill" title="Actualisation automatique toutes les 10 minutes tant que l'onglet est visible">
+                  <span className="dlp-auto-refresh-dot" aria-hidden="true" />
+                  <span>Auto 10 min</span>
+                </span>
                 <span style={{ opacity: 0.55 }}>·</span>
                 <span>
                   Shows :{' '}
@@ -576,8 +607,8 @@ function DlpShowsPanel() {
 
             <div className={`accordion-collapse ${!weatherCollapsed ? 'is-open' : ''}`} aria-hidden={weatherCollapsed}>
               <div className="accordion-collapse-inner">
-                <div className="dlp-weather-expanded-body">
-                  <div className="dlp-weather-hero">
+                <div className="dlp-weather-expanded-body is-cockpit">
+                  <div className="dlp-weather-hero is-cockpit">
                     <div className="dlp-weather-main">
                       <div className="dlp-weather-icon-bubble" aria-hidden="true">
                         {displayedIcon}
@@ -586,6 +617,11 @@ function DlpShowsPanel() {
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <span className="dlp-weather-temp-badge">{displayedTemp}°C</span>
                           <span className="dlp-weather-condition">{displayedLabel}</span>
+                          {activeHour ? (
+                            <span className="dlp-cockpit-mode-tag is-preview">Prévision {activeHour.timeStr}</span>
+                          ) : (
+                            <span className="dlp-cockpit-mode-tag">Direct</span>
+                          )}
                           {activeHour && activeHour.pop > 0 && (
                             <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
                           )}
@@ -593,65 +629,73 @@ function DlpShowsPanel() {
                         <div className="dlp-weather-loc">
                           <span>Min {weather.tempMin}° / Max {weather.tempMax}°</span>
                           <span style={{ opacity: 0.55 }}>·</span>
-                          <span>{activeHour ? `Prévision ${activeHour.timeStr}` : 'Chessy'}</span>
+                          <span>
+                            Humidité <strong className="dlp-cockpit-rh-val">{displayedHumidity}%</strong>
+                          </span>
+                          <span style={{ opacity: 0.55 }}>·</span>
+                          <span>Chessy</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Unified Telemetry Block: Humidity / Constant / Gusts / Compass Direction */}
-                    <div
-                      className={`dlp-wind-panel is-wind-${displayedSeverity}`}
-                      data-testid="dlp-wind-panel"
-                      title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
-                    >
-                      <div className="dlp-wind-metric">
-                        <span className="dlp-wind-label">Humidité</span>
-                        <span className="dlp-wind-val dlp-wind-val-humidity">
-                          {displayedHumidity} <small>%</small>
-                        </span>
-                        <span className="dlp-wind-sub">Rel.</span>
-                      </div>
-                      <div className="dlp-wind-divider" aria-hidden="true" />
-                      <div className="dlp-wind-metric">
-                        <span className="dlp-wind-label">Constant</span>
-                        <span className={`dlp-wind-val is-wind-${displayedConstantSeverity}`}>
-                          {displayedWind} <small>km/h</small>
-                        </span>
-                        {!activeHour && (
-                          <span className="dlp-wind-sub">Max {weather.maxWindDay}</span>
-                        )}
-                      </div>
-                      <div className="dlp-wind-divider" aria-hidden="true" />
-                      <div className="dlp-wind-metric">
-                        <span className="dlp-wind-label">Rafales</span>
-                        <span className={`dlp-wind-val is-wind-${displayedSeverity}`}>
-                          {displayedGusts} <small>km/h</small>
-                        </span>
-                        {!activeHour && (
-                          <span className={`dlp-wind-sub is-wind-${dayMaxGustSeverity}`}>
-                            Max {weather.maxGustsDay}
-                          </span>
-                        )}
-                      </div>
-                      <div className="dlp-wind-divider" aria-hidden="true" />
-                      <div className="dlp-wind-metric dlp-wind-metric-dir">
-                        <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
-                          <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
-                          <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
-                          <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                          <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                          <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                          <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
-                            <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
-                          </g>
-                        </svg>
-                        <div className="dlp-wind-dir-text">
-                          <span className="dlp-wind-label">Direction</span>
-                          <span className="dlp-wind-val-dir">{displayedDir.cardinal} · {displayedDir.deg}°</span>
-                          <span className="dlp-wind-sub">→ {displayedDir.blowCardinal}</span>
+                    {/* Airy open-surface metrics: Constant / Gusts + 54 km/h margin gauge / Compass Direction */}
+                    {(() => {
+                      const gustMargin = 54 - displayedGusts;
+                      const gaugePct = Math.min(100, Math.round((displayedGusts / 66) * 100));
+                      const limitPct = Math.round((54 / 66) * 100);
+                      return (
+                        <div
+                          className={`dlp-cockpit-metrics is-wind-${displayedSeverity}`}
+                          data-testid="dlp-wind-panel"
+                          title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
+                        >
+                          <div className="dlp-wind-metric">
+                            <span className="dlp-wind-label">Constant</span>
+                            <span className={`dlp-wind-val is-wind-${displayedConstantSeverity}`}>
+                              {displayedWind} <small>km/h</small>
+                            </span>
+                            {!activeHour && (
+                              <span className="dlp-wind-sub">Max {weather.maxWindDay}</span>
+                            )}
+                          </div>
+
+                          <div className="dlp-wind-metric dlp-metric-gust-gauge">
+                            <span className="dlp-wind-label">Rafales</span>
+                            <span className={`dlp-wind-val is-wind-${displayedSeverity}`}>
+                              {displayedGusts} <small>km/h</small>
+                            </span>
+                            <div className="dlp-margin-gauge" aria-hidden="true">
+                              <div className={`dlp-margin-gauge-fill is-wind-${displayedSeverity}`} style={{ width: `${gaugePct}%` }} />
+                              <span className="dlp-margin-gauge-limit" style={{ left: `${limitPct}%` }} />
+                            </div>
+                            <span className={`dlp-margin-caption ${gustMargin < 0 ? 'is-over' : ''}`}>
+                              {gustMargin >= 0 ? `Marge ${gustMargin} km/h` : `Dépasse +${Math.abs(gustMargin)} km/h`}
+                              {!activeHour ? (
+                                <span className={`is-wind-${dayMaxGustSeverity}`}> · Max {weather.maxGustsDay}</span>
+                              ) : null}
+                            </span>
+                          </div>
+
+                          <div className="dlp-wind-metric dlp-wind-metric-dir">
+                            <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
+                              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
+                              <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
+                              <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                              <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                              <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                              <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
+                                <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
+                              </g>
+                            </svg>
+                            <div className="dlp-wind-dir-text">
+                              <span className="dlp-wind-label">Direction</span>
+                              <span className="dlp-wind-val-dir">{displayedDir.cardinal} · {displayedDir.deg}°</span>
+                              <span className="dlp-wind-sub">→ {displayedDir.blowCardinal}</span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Gust Sparkline with 50 / 54 km/h thresholds */}

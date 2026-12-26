@@ -14965,17 +14965,270 @@ nav.seg button[aria-selected="true"] {
    WIND GUST SPARKLINE (50 / 54 km/h thresholds above 30-min cards)
    ========================================================================== */
 .dlp-wind-sparkline-card {
-  background: rgba(15, 23, 42, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 7px 10px 5px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  padding: 12px 2px 4px;
   color: var(--fg-muted);
 }
 
 :root[data-theme="light"] .dlp-wind-sparkline-card {
-  background: #f8fafc;
+  background: transparent;
   border-color: #e2e8f0;
   color: #475569;
+}
+
+/* Cockpit Aéré Weather Layout (Proposition 1) */
+.dlp-auto-refresh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #6ee7b7;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .dlp-auto-refresh-pill {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.dlp-auto-refresh-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #10b981;
+  animation: ma3-led-green-pulse 2s infinite ease-in-out;
+}
+
+.dlp-weather-expanded-body.is-cockpit {
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.dlp-weather-hero.is-cockpit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.dlp-cockpit-mode-tag {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-strong);
+  color: var(--fg-muted);
+}
+
+.dlp-cockpit-mode-tag.is-preview {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #38bdf8;
+}
+
+:root[data-theme="light"] .dlp-cockpit-mode-tag {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .dlp-cockpit-mode-tag.is-preview {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+.dlp-cockpit-rh-val {
+  color: #5eead4;
+  font-weight: 700;
+}
+
+:root[data-theme="light"] .dlp-cockpit-rh-val {
+  color: #0f766e;
+}
+
+.dlp-cockpit-metrics {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.dlp-cockpit-metrics.is-wind-warning .dlp-wind-compass {
+  color: #f59e0b;
+}
+
+.dlp-cockpit-metrics.is-wind-critical .dlp-wind-compass {
+  color: #f87171;
+}
+
+.dlp-metric-gust-gauge {
+  min-width: 118px;
+}
+
+.dlp-margin-gauge {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  margin-top: 4px;
+  overflow: visible;
+}
+
+:root[data-theme="light"] .dlp-margin-gauge {
+  background: #e2e8f0;
+}
+
+.dlp-margin-gauge-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #38bdf8;
+  transition: width 0.3s ease;
+}
+
+.dlp-margin-gauge-fill.is-wind-moderate,
+.dlp-margin-gauge-fill.is-wind-warning {
+  background: #f59e0b;
+}
+
+.dlp-margin-gauge-fill.is-wind-critical {
+  background: #ef4444;
+}
+
+.dlp-margin-gauge-limit {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  border-radius: 1px;
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.65);
+}
+
+.dlp-margin-caption {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+.dlp-margin-caption.is-over {
+  color: #f87171;
+  font-weight: 800;
+}
+
+:root[data-theme="light"] .dlp-margin-caption.is-over {
+  color: #dc2626;
+}
+
+/* Open borderless columns for 30-min timeline */
+.dlp-weather-expanded-body.is-cockpit .dlp-weather-hourly-track {
+  gap: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 6px 2px 10px !important;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-cockpit .dlp-weather-hourly-track {
+  border-top-color: #e2e8f0;
+}
+
+.dlp-weather-expanded-body.is-cockpit .dlp-hour-card {
+  background: transparent !important;
+  border: none !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-cockpit .dlp-hour-card {
+  border-right-color: #e2e8f0 !important;
+}
+
+.dlp-weather-expanded-body.is-cockpit .dlp-hour-card:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-cockpit .dlp-hour-card:hover {
+  background: #f1f5f9 !important;
+}
+
+.dlp-weather-expanded-body.is-cockpit .dlp-hour-card.is-current {
+  background: rgba(245, 158, 11, 0.12) !important;
+  box-shadow: inset 0 2px 0 #f59e0b !important;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-cockpit .dlp-hour-card.is-current {
+  background: #fffbeb !important;
+  box-shadow: inset 0 2px 0 #f59e0b !important;
+}
+
+.dlp-weather-expanded-body.is-cockpit .dlp-hour-card.is-selected {
+  background: rgba(56, 189, 248, 0.14) !important;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.72) !important;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-cockpit .dlp-hour-card.is-selected {
+  background: #e0f2fe !important;
+  box-shadow: inset 0 0 0 1px #0284c7 !important;
+}
+
+.dlp-weather-expanded-body.is-cockpit .dlp-hour-card.is-past:not(.is-selected) {
+  opacity: 0.54;
+}
+
+@media (max-width: 640px) {
+  .dlp-cockpit-metrics {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :root[data-theme="light"] .dlp-cockpit-metrics {
+    border-top-color: #e2e8f0;
+  }
+
+  .dlp-cockpit-metrics .dlp-wind-metric-dir {
+    grid-column: span 2;
+  }
+
+  .dlp-park-hours-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .dlp-park-hours-label {
+    grid-column: span 2 !important;
+    margin-right: 0 !important;
+  }
+
+  .dlp-park-hours-badge {
+    justify-content: space-between !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
 }
 
 .dlp-sparkline-head {
@@ -15028,15 +15281,16 @@ nav.seg button[aria-selected="true"] {
 .dlp-sparkline-threshold-tag {
   position: absolute;
   right: 2px;
-  transform: translateY(-50%);
+  transform: translateY(-100%);
+  margin-top: -2px;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 800;
   padding: 0 4px;
   border-radius: 4px;
-  line-height: 1.3;
+  line-height: 1.25;
   pointer-events: none;
-  background: rgba(11, 17, 32, 0.85);
+  background: rgba(11, 17, 32, 0.78);
 }
 
 .dlp-sparkline-threshold-tag.is-54 {

@@ -160,7 +160,7 @@ export function getWeatherInfo(code: number, hour = 12): { label: string; icon: 
 }
 
 const CACHE_KEY = 'dlp_weather_cache_v4';
-const CACHE_TTL = 15 * 60 * 1000; // 15 mins
+const CACHE_TTL = 10 * 60 * 1000; // 10 mins
 
 function toSlotMinutes(hour: number, minute: number): number {
   return hour * 60 + (minute >= 30 ? 30 : 0);
