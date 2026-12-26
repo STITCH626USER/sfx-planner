@@ -12,6 +12,7 @@ import {
 } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
+import { SceneMapModal } from './SceneMapModal';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, formatWindDirection, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
 
@@ -4017,6 +4018,7 @@ function DailyPanel({
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
   const scrollPos = useRef(0);
   const [showExport, setShowExport] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [dailySearch, setDailySearch] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -4033,6 +4035,7 @@ function DailyPanel({
     if (!homeSeq) return;
     setSelectedEmployee(null);
     setShowExport(false);
+    setShowMap(false);
     setDailySearch('');
     setSearchExpanded(false);
     setOnlyActiveNow(false);
@@ -4081,7 +4084,7 @@ function DailyPanel({
   const dailySwipeHandlers = useHorizontalSwipe({
     onSwipeLeft: () => stepDate(1),
     onSwipeRight: () => stepDate(-1),
-    enabled: !selectedEmployee && !showExport && availableDates.length > 1,
+    enabled: !selectedEmployee && !showExport && !showMap && availableDates.length > 1,
   });
 
   useEffect(() => {
@@ -4665,6 +4668,19 @@ function DailyPanel({
                     </div>
                     <button
                       type="button"
+                      className="modern-btn-map"
+                      data-testid="btn-open-map"
+                      aria-label="Ouvrir la carte des scènes"
+                      onClick={() => setShowMap(true)}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                      <span>Carte</span>
+                    </button>
+                    <button
+                      type="button"
                       className="modern-btn-export"
                       data-testid="btn-export-pdf"
                       aria-label="Exporter en PDF"
@@ -4868,6 +4884,20 @@ function DailyPanel({
             records={records}
             date={date}
             onClose={() => setShowExport(false)}
+          />
+        )}
+
+        {showMap && (
+          <SceneMapModal
+            dateLabel={formatDateLong(date)}
+            byScene={byScene}
+            myTodayScenes={myTodayScenes}
+            isToday={date === getTodayIso()}
+            onClose={() => setShowMap(false)}
+            onSelectScene={(sceneKey) => {
+              setShowMap(false);
+              window.setTimeout(() => jumpToScene(sceneKey), 60);
+            }}
           />
         )}
 

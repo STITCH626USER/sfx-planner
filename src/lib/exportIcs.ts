@@ -1,5 +1,6 @@
 import type { PlanningRecord } from './parsePdf';
 import { cleanRoleLabel, formatDisplaySceneName, isCascadeMaintenanceShift, parseRange, prettyName } from './utils';
+import { getGoogleMapsUrl, getSceneLocation } from './sceneLocations';
 
 function slugify(s: string): string {
   return s
@@ -83,6 +84,8 @@ export function buildEmployeeIcs(employeeName: string, records: PlanningRecord[]
       summaryParts.push(`(${cleanedRole})`);
     }
 
+    const loc = getSceneLocation(r.scene);
+
     const descLines = [
       `Technicien : ${empPretty}`,
       `Scène : ${displayScene}`,
@@ -91,6 +94,10 @@ export function buildEmployeeIcs(employeeName: string, records: PlanningRecord[]
     if (hasCustomRole) descLines.push(`Rôle : ${cleanedRole}`);
     if (r.time && r.shiftTime && r.time !== r.shiftTime) {
       descLines.push(`Créneau : ${r.time}`);
+    }
+    if (loc) {
+      descLines.push(`Lieu : ${loc.name}`);
+      descLines.push(`Google Maps : ${getGoogleMapsUrl(loc)}`);
     }
     descLines.push('', 'Contrôle obligatoire sur UKG personnel.');
 
@@ -103,7 +110,13 @@ export function buildEmployeeIcs(employeeName: string, records: PlanningRecord[]
     lines.push(`DTEND:${dtEnd}`);
     lines.push(`SUMMARY:${escapeIcsText(summaryParts.join(' '))}`);
     lines.push(`DESCRIPTION:${escapeIcsText(descLines.join('\n'))}`);
-    lines.push(`LOCATION:${escapeIcsText(displayScene)}`);
+    if (loc) {
+      lines.push(`LOCATION:${escapeIcsText(loc.address)}`);
+      lines.push(`GEO:${loc.lat.toFixed(6)};${loc.lon.toFixed(6)}`);
+      lines.push(
+        `X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=${escapeIcsText(loc.address)};X-APPLE-RADIUS=60;X-TITLE=${escapeIcsText(loc.name)}:geo:${loc.lat.toFixed(6)},${loc.lon.toFixed(6)}`
+      );
+    }
     lines.push('END:VEVENT');
     count++;
   }
