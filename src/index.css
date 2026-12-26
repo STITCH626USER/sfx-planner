@@ -820,6 +820,7 @@ select:focus {
   transform: translateY(-50%);
   color: var(--fg-dim);
   pointer-events: none;
+  z-index: 2;
   transition: var(--spring-transition);
 }
 
@@ -14692,4 +14693,110 @@ nav.seg button[aria-selected="true"] {
   .scene-map-recenter-label {
     display: none;
   }
+}
+
+/* ==========================================================================
+   NON-AUTOFILL SEARCH BOX (contentEditable — immune to Chrome CB autofill)
+   ========================================================================== */
+.no-autofill-search-host {
+  display: flex;
+  align-items: center;
+  cursor: text;
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+}
+
+.no-autofill-search-inner {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.no-autofill-search-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-dim);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.no-autofill-search-editable {
+  width: 100%;
+  min-height: 1.35em;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  caret-color: var(--amber);
+}
+
+.no-autofill-search-editable::-webkit-scrollbar {
+  display: none;
+}
+
+.search-wrap .search-main-field {
+  width: 100%;
+  padding: 0 46px 0 56px;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--bg-1);
+  border: 2px solid var(--line);
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: var(--spring-transition);
+}
+
+.search-wrap .search-main-field .no-autofill-search-placeholder {
+  color: var(--fg-muted);
+  opacity: 0.8;
+  font-weight: 500;
+}
+
+.search-wrap .search-main-field:focus-within {
+  background: var(--bg-2);
+  border-color: var(--amber);
+  box-shadow: 0 8px 32px rgba(255, 176, 58, 0.2), 0 0 0 4px rgba(255, 176, 58, 0.12);
+  transform: translateY(-2px);
+}
+
+:root[data-theme="light"] .search-wrap .search-main-field {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(40, 28, 16, 0.12) !important;
+  color: var(--fg) !important;
+}
+
+:root[data-theme="light"] .search-wrap .search-main-field:focus-within {
+  background: #ffffff !important;
+  border-color: var(--amber) !important;
+}
+
+.inline-daily-search-input.no-autofill-search-host {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 2px !important;
+}
+
+.squad-add-input.no-autofill-search-host {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 2px !important;
 }

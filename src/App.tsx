@@ -2492,13 +2492,151 @@ function getCompareSavedCount(): number {
   return 0;
 }
 
+function NoAutofillSearchBox({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  className = '',
+  inputRef,
+  testId,
+  onKeyDown,
+  onFocus,
+  onBlur,
+  style,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  ariaLabel: string;
+  className?: string;
+  inputRef?: React.RefObject<HTMLDivElement | null>;
+  testId?: string;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  style?: React.CSSProperties;
+}) {
+  const localRef = useRef<HTMLDivElement>(null);
+  const elRef = inputRef ?? localRef;
+  const composingRef = useRef(false);
+
+  useEffect(() => {
+    const el = elRef.current;
+    if (!el || composingRef.current) return;
+    const raw = el.textContent ?? '';
+    const cleaned = raw.replace(/[\r\n\u200B]+/g, '');
+    if (cleaned !== value) {
+      el.textContent = value;
+      if (!value) el.innerHTML = '';
+    }
+  }, [value, elRef]);
+
+  const emitCleaned = useCallback(
+    (el: HTMLDivElement) => {
+      const raw = el.textContent ?? '';
+      const cleaned = raw.replace(/[\r\n\u200B]+/g, '');
+      if (!cleaned) {
+        if (el.innerHTML !== '') el.innerHTML = '';
+      } else if (cleaned !== raw) {
+        el.textContent = cleaned;
+        const sel = window.getSelection();
+        if (sel) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+      onChange(cleaned);
+    },
+    [onChange]
+  );
+
+  return (
+    <div
+      className={`no-autofill-search-host ${className}`}
+      style={style}
+      onMouseDown={(e) => {
+        if (e.target !== elRef.current) {
+          e.preventDefault();
+          elRef.current?.focus();
+        }
+      }}
+    >
+      <div className="no-autofill-search-inner">
+        {!value && (
+          <span className="no-autofill-search-placeholder" aria-hidden="true">
+            {placeholder}
+          </span>
+        )}
+        <div
+          ref={elRef}
+          className="no-autofill-search-editable"
+          contentEditable
+          suppressContentEditableWarning
+          role="searchbox"
+          aria-label={ariaLabel}
+          aria-multiline={false}
+          inputMode="search"
+          enterKeyHint="search"
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+          tabIndex={0}
+          data-testid={testId}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={(e) => {
+            composingRef.current = false;
+            emitCleaned(e.currentTarget);
+          }}
+          onInput={(e) => {
+            if (!composingRef.current) emitCleaned(e.currentTarget);
+          }}
+          onPaste={(e) => {
+            e.preventDefault();
+            const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/[\r\n]+/g, ' ');
+            if (!text) return;
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0) {
+              const range = sel.getRangeAt(0);
+              range.deleteContents();
+              const node = document.createTextNode(text);
+              range.insertNode(node);
+              range.setStartAfter(node);
+              range.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(range);
+            } else {
+              e.currentTarget.textContent = (e.currentTarget.textContent ?? '') + text;
+            }
+            emitCleaned(e.currentTarget);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+            if ((e.metaKey || e.ctrlKey) && ['b', 'i', 'u'].includes(e.key.toLowerCase())) {
+              e.preventDefault();
+            }
+            onKeyDown?.(e);
+          }}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      </div>
+    </div>
+  );
+}
+
 function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; activeDate?: string }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [compareCount, setCompareCount] = useState<number>(() => getCompareSavedCount());
   const [myProfile, setMyProfile] = useMyProfile();
-  const searchRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   useHistoryBack(Boolean(selected), () => setSelected(null));
   useHistoryBack(showCompareModal, () => {
@@ -2586,43 +2724,22 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
 
   return (
     <div data-testid="panel-recherche" className={`recherche-panel-container ${query.trim() ? 'has-query' : ''}`}>
-      <form
-        className="search-wrap"
-        role="search"
-        autoComplete="off"
-        noValidate
-        onSubmit={(e) => e.preventDefault()}
-      >
+      <div className="search-wrap" role="search">
         <span className="search-icon"><IconSearch /></span>
-        <input
-          ref={searchRef}
-          id="search-q-indiv"
-          name="q"
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          role="searchbox"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          data-lpignore="true"
-          data-1p-ignore="true"
-          data-bwignore="true"
-          data-form-type="search"
-          data-dashlane-ignore="true"
-          data-private="true"
-          placeholder={`Rechercher un technicien (${employees.length})…`}
+        <NoAutofillSearchBox
+          inputRef={searchRef}
+          className="search-main-field"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
+          placeholder={`Rechercher un technicien (${employees.length})…`}
+          ariaLabel="Rechercher"
+          testId="input-search"
           onKeyDown={(e) => {
             if (e.key === 'Escape' && query) {
               e.stopPropagation();
               setQuery('');
             }
           }}
-          data-testid="input-search"
-          aria-label="Rechercher"
           style={{ flex: 1, width: '100%' }}
         />
         {query && (
@@ -2638,7 +2755,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
             ✕
           </button>
         )}
-      </form>
+      </div>
 
       <div className={`recherche-quick-grid ${pinnedEmployee && !query.trim() ? 'has-two' : ''}`}>
         {pinnedEmployee && !query.trim() && (
@@ -3822,7 +3939,7 @@ function DailyDateBar({
   onOpenSearch?: () => void;
   onSearchChange?: (val: string) => void;
   onCloseSearch?: () => void;
-  searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  searchInputRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const dates = useMemo(() => {
     const set = new Set<string>();
@@ -3858,38 +3975,17 @@ function DailyDateBar({
         }}
       />
       {showSearchInput && onSearchChange && (
-        <form
-          className="inline-daily-search-bar animate-fade-in"
-          role="search"
-          autoComplete="off"
-          noValidate
-          onSubmit={(e) => e.preventDefault()}
-        >
+        <div className="inline-daily-search-bar animate-fade-in" role="search">
           <span className="inline-search-icon" aria-hidden="true">
             <IconSearch />
           </span>
-          <input
-            ref={searchInputRef}
-            id="search-q-daily"
-            name="q"
-            type="search"
-            inputMode="search"
-            enterKeyHint="search"
-            role="searchbox"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            data-form-type="search"
-            data-dashlane-ignore="true"
-            data-private="true"
-            placeholder="Rechercher sur cette journée..."
-            aria-label="Rechercher sur cette journée"
+          <NoAutofillSearchBox
+            inputRef={searchInputRef}
+            className="inline-daily-search-input"
             value={searchValue}
-            onChange={(e) => onSearchChange(e.target.value)}
+            onChange={onSearchChange}
+            placeholder="Rechercher sur cette journée..."
+            ariaLabel="Rechercher sur cette journée"
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 onCloseSearch?.();
@@ -3899,7 +3995,6 @@ function DailyDateBar({
                 else onNextMatch?.();
               }
             }}
-            className="inline-daily-search-input"
           />
           {searchValue.trim() && (
             <span className={searchMatchCount > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
@@ -3938,7 +4033,7 @@ function DailyDateBar({
           >
             ✕
           </button>
-        </form>
+        </div>
       )}
     </div>
   );
@@ -3965,7 +4060,7 @@ function DailyPanel({
   const [showMap, setShowMap] = useState(false);
   const [dailySearch, setDailySearch] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLDivElement>(null);
   const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem('sfx_timeline_collapsed') === 'true'; } catch { return false; }
   });
@@ -6698,58 +6793,32 @@ function SquadMatrixModal({
 
           {/* Search + Add Technician Toolbar */}
           <div className="squad-add-bar">
-            <form
-              className="squad-add-input-wrap"
-              role="search"
-              autoComplete="off"
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleAddAction();
-              }}
-            >
+            <div className="squad-add-input-wrap" role="search">
               <span className="squad-add-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>
-              <input
-                id="search-q-squad"
-                name="q"
-                type="search"
-                inputMode="search"
-                enterKeyHint="search"
-                role="searchbox"
+              <NoAutofillSearchBox
                 className="squad-add-input"
-                placeholder="Rechercher à ajouter..."
-                aria-label="Rechercher à ajouter"
                 value={addQuery}
+                onChange={(v) => {
+                  setAddQuery(v);
+                  setDropdownOpen(true);
+                }}
+                placeholder="Rechercher à ajouter..."
+                ariaLabel="Rechercher à ajouter"
+                testId="squad-add-input"
                 onFocus={() => setDropdownOpen(true)}
                 onBlur={() => {
                   window.setTimeout(() => setDropdownOpen(false), 150);
                 }}
-                onChange={(e) => {
-                  setAddQuery(e.target.value);
-                  setDropdownOpen(true);
-                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    e.preventDefault();
                     handleAddAction();
                   } else if (e.key === 'Escape') {
                     e.stopPropagation();
                     setDropdownOpen(false);
                   }
                 }}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                data-lpignore="true"
-                data-1p-ignore="true"
-                data-bwignore="true"
-                data-dashlane-ignore="true"
-                data-form-type="search"
-                data-private="true"
-                data-testid="squad-add-input"
               />
               {addQuery && (
                 <button
@@ -6775,7 +6844,7 @@ function SquadMatrixModal({
               >
                 +
               </button>
-            </form>
+            </div>
 
             {isCustomSquad && (
               <button
