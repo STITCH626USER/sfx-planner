@@ -401,19 +401,6 @@ function DlpShowsPanel() {
           <div className={`dlp-weather-section ${weatherCollapsed ? 'is-collapsed' : ''}`} data-testid="dlp-weather-widget">
             <div className="dlp-weather-top-bar">
               <div className="dlp-weather-top-summary">
-                <span aria-hidden="true">{displayedIcon}</span>
-                <strong>{displayedTemp}°C</strong>
-                <span className="dlp-weather-top-sep">·</span>
-                <span className={`dlp-weather-top-wind is-wind-${displayedSeverity}`}>
-                  💨 {displayedWind} / {displayedGusts} km/h
-                </span>
-                <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
-                  <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
-                  {displayedDir.cardinal}
-                </span>
-                <span className="dlp-weather-top-humidity" title="Humidité relative">
-                  {displayedHumidity}% HR
-                </span>
                 {weatherCollapsed ? (
                   <>
                     <span aria-hidden="true">{displayedIcon}</span>
@@ -425,6 +412,9 @@ function DlpShowsPanel() {
                     <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
                       <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
                       {displayedDir.cardinal}
+                    </span>
+                    <span className="dlp-weather-top-humidity" title="Humidité relative">
+                      {displayedHumidity}% HR
                     </span>
                   </>
                 ) : (
@@ -486,29 +476,32 @@ function DlpShowsPanel() {
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <span className="dlp-weather-temp-badge">{displayedTemp}°C</span>
                           <span className="dlp-weather-condition">{displayedLabel}</span>
-                          <span className="dlp-weather-humidity-pill" title="Taux d'humidité relative">
-                            Humidité {displayedHumidity}%
-                          </span>
                           {activeHour && activeHour.pop > 0 && (
                             <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
                           )}
                         </div>
                         <div className="dlp-weather-loc">
-                          <span>📍 {weather.locationName}</span>
-                          <span style={{ opacity: 0.55 }}>·</span>
                           <span>Min {weather.tempMin}° / Max {weather.tempMax}°</span>
                           <span style={{ opacity: 0.55 }}>·</span>
-                          <span>{activeHour ? `Prévision ${activeHour.timeStr}` : `Relevé ${weather.lastUpdated}`}</span>
+                          <span>{activeHour ? `Prévision ${activeHour.timeStr}` : 'Chessy'}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Wind Telemetry Block: Constant / Gusts / Compass Direction */}
+                    {/* Unified Telemetry Block: Humidity / Constant / Gusts / Compass Direction */}
                     <div
                       className={`dlp-wind-panel is-wind-${displayedSeverity}`}
                       data-testid="dlp-wind-panel"
                       title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
                     >
+                      <div className="dlp-wind-metric">
+                        <span className="dlp-wind-label">Humidité</span>
+                        <span className="dlp-wind-val dlp-wind-val-humidity">
+                          {displayedHumidity} <small>%</small>
+                        </span>
+                        <span className="dlp-wind-sub">Rel.</span>
+                      </div>
+                      <div className="dlp-wind-divider" aria-hidden="true" />
                       <div className="dlp-wind-metric">
                         <span className="dlp-wind-label">Constant</span>
                         <span className={`dlp-wind-val is-wind-${displayedConstantSeverity}`}>
