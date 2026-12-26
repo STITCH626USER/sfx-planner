@@ -1091,7 +1091,7 @@ function PwaInstallPopup({
   return (
     <div className="pwa-install-banner pwa-install-popup animate-slide-up" role="dialog" aria-label="Installer SFX Planner">
       <div className="pwa-banner-content">
-        <img src="icon-192.png?v=2" alt="SFX Planner" className="pwa-banner-icon" />
+        <img src={`${import.meta.env.BASE_URL}apple-touch-icon.png?v=3`} alt="SFX Planner" className="pwa-banner-icon" />
         <div className="pwa-banner-text">
           <div className="pwa-popup-title-row">
             <span className="pwa-banner-title">Installer SFX Planner</span>

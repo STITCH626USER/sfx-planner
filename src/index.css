@@ -13832,3 +13832,24 @@ nav.seg button[aria-selected="true"] {
     height: 32px;
   }
 }
+
+/* Adaptive light/dark icon & badge polish */
+.pwa-banner-icon {
+  border-radius: 11px;
+  object-fit: cover;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+:root[data-theme="light"] .pwa-banner-icon {
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+}
+
+.app-logo {
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+:root[data-theme="light"] .app-logo {
+  border-color: rgba(15, 23, 42, 0.18);
+}
