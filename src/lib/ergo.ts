@@ -311,10 +311,11 @@ export interface ReadabilityPrefs {
   largeTimes: boolean;
 }
 
-const READABILITY_STORAGE_KEY = 'sfx_readability_v3';
+const READABILITY_STORAGE_KEY = 'sfx_readability_v4';
+const LEGACY_V3_KEY = 'sfx_readability_v3';
 const LEGACY_V2_KEY = 'sfx_readability_v2';
 const LEGACY_READABILITY_KEY = 'sfx_readability_v1';
-const BASE_UI_SCALE = 1.1;
+const BASE_UI_SCALE = 0.99; // Previous 90% (0.9 * 1.1) is now the 100% baseline
 
 export const DEFAULT_READABILITY: ReadabilityPrefs = {
   scale: 1,
@@ -366,13 +367,31 @@ function readReadability(): ReadabilityPrefs {
       };
       return cachedReadability;
     }
-    // Migrate from v2 (preserving scale, highContrast, largeTimes; mapping 'normal'/'compact' -> 'compact')
+    // Migrate from v3 resetting scale to 1 (= new 100% baseline equal to previous 90%)
+    const legacyV3 = localStorage.getItem(LEGACY_V3_KEY);
+    if (legacyV3) {
+      const parsed = JSON.parse(legacyV3);
+      const density: UiDensity =
+        parsed.density === 'normal' || parsed.density === 'relaxed' ? parsed.density : 'compact';
+      cachedReadability = {
+        scale: 1,
+        density,
+        highContrast: Boolean(parsed.highContrast),
+        largeTimes: Boolean(parsed.largeTimes),
+      };
+      localStorage.setItem(READABILITY_STORAGE_KEY, JSON.stringify(cachedReadability));
+      localStorage.removeItem(LEGACY_V3_KEY);
+      localStorage.removeItem(LEGACY_V2_KEY);
+      localStorage.removeItem(LEGACY_READABILITY_KEY);
+      return cachedReadability;
+    }
+    // Migrate from v2 resetting scale to 1 (= new 0.99 baseline)
     const legacyV2 = localStorage.getItem(LEGACY_V2_KEY);
     if (legacyV2) {
       const parsed = JSON.parse(legacyV2);
       const density: UiDensity = parsed.density === 'relaxed' ? 'relaxed' : 'compact';
       cachedReadability = {
-        scale: typeof parsed.scale === 'number' ? clampScale(parsed.scale) : 1,
+        scale: 1,
         density,
         highContrast: Boolean(parsed.highContrast),
         largeTimes: Boolean(parsed.largeTimes),
@@ -382,7 +401,7 @@ function readReadability(): ReadabilityPrefs {
       localStorage.removeItem(LEGACY_READABILITY_KEY);
       return cachedReadability;
     }
-    // Migrate non-scale preferences from v1 while resetting scale to 1 (= new 110% baseline)
+    // Migrate non-scale preferences from v1 while resetting scale to 1 (= new 0.99 baseline)
     const legacy = localStorage.getItem(LEGACY_READABILITY_KEY);
     if (legacy) {
       const parsed = JSON.parse(legacy);
@@ -406,6 +425,7 @@ function writeReadability(next: ReadabilityPrefs) {
   cachedReadability = next;
   applyReadabilityPrefs(next);
   try {
+    localStorage.removeItem(LEGACY_V3_KEY);
     localStorage.removeItem(LEGACY_V2_KEY);
     localStorage.removeItem(LEGACY_READABILITY_KEY);
     if (isDefaultReadability(next)) {

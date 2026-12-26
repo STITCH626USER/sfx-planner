@@ -12283,7 +12283,7 @@ nav.seg button[aria-selected="true"] {
    ========================================================================== */
 
 :root {
-  --ui-scale: 1.1;
+  --ui-scale: 0.99;
   --ui-time-boost: 1;
 }
 
@@ -12292,54 +12292,54 @@ nav.seg button[aria-selected="true"] {
 }
 
 /* Live Text Scaling with generous per-zone clamp(min, scaled, max) caps across full 85%-130% range */
-/* (With BASE_UI_SCALE = 1.1, --ui-scale spans 0.935 .. 1.10 .. 1.43) */
+/* (With BASE_UI_SCALE = 0.99, --ui-scale spans 0.842 .. 0.99 .. 1.287) */
 
 /* 1. Vue Globale & Détail Scène */
 /* Barre de dates en haut (Auj., pastilles de jours, séparateurs S/mois, recherche) */
 .modern-today-btn {
-  min-width: clamp(46px, calc(46px * var(--ui-scale, 1.1)), 64px) !important;
-  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
-  padding: 0 clamp(8px, calc(9px * var(--ui-scale, 1.1)), 14px) !important;
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1.1)), 14px) !important;
+  min-width: clamp(46px, calc(46px * var(--ui-scale, 0.99)), 64px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 0.99)), 58px) !important;
+  padding: 0 clamp(8px, calc(9px * var(--ui-scale, 0.99)), 14px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 0.99)), 14px) !important;
 }
 
 .modern-today-btn svg {
-  width: clamp(13px, calc(13.5px * var(--ui-scale, 1.1)), 19px);
-  height: clamp(13px, calc(13.5px * var(--ui-scale, 1.1)), 19px);
+  width: clamp(13px, calc(13.5px * var(--ui-scale, 0.99)), 19px);
+  height: clamp(13px, calc(13.5px * var(--ui-scale, 0.99)), 19px);
 }
 
 .modern-date-pill {
-  min-width: clamp(46px, calc(46px * var(--ui-scale, 1.1)), 66px) !important;
-  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
-  padding: clamp(3px, calc(3.5px * var(--ui-scale, 1.1)), 6px) clamp(7px, calc(8px * var(--ui-scale, 1.1)), 13px) !important;
+  min-width: clamp(46px, calc(46px * var(--ui-scale, 0.99)), 66px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 0.99)), 58px) !important;
+  padding: clamp(3px, calc(3.5px * var(--ui-scale, 0.99)), 6px) clamp(7px, calc(8px * var(--ui-scale, 0.99)), 13px) !important;
 }
 
 .modern-dp-day {
-  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1.1)), 14px) !important;
+  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 0.99)), 14px) !important;
 }
 
 .modern-dp-num {
-  font-size: clamp(14.5px, calc(15.5px * var(--ui-scale, 1.1)), 23px) !important;
+  font-size: clamp(14.5px, calc(15.5px * var(--ui-scale, 0.99)), 23px) !important;
 }
 
 .modern-dp-week-sep {
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1.1)), 14px) !important;
-  height: clamp(20px, calc(21px * var(--ui-scale, 1.1)), 30px) !important;
-  padding: 2px clamp(5px, calc(6px * var(--ui-scale, 1.1)), 9px) !important;
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 0.99)), 14px) !important;
+  height: clamp(20px, calc(21px * var(--ui-scale, 0.99)), 30px) !important;
+  padding: 2px clamp(5px, calc(6px * var(--ui-scale, 0.99)), 9px) !important;
 }
 
 .modern-date-divider {
-  height: clamp(24px, calc(25px * var(--ui-scale, 1.1)), 36px) !important;
+  height: clamp(24px, calc(25px * var(--ui-scale, 0.99)), 36px) !important;
 }
 
 .modern-search-trigger {
-  width: clamp(38px, calc(39px * var(--ui-scale, 1.1)), 54px) !important;
-  height: clamp(40px, calc(40px * var(--ui-scale, 1.1)), 58px) !important;
+  width: clamp(38px, calc(39px * var(--ui-scale, 0.99)), 54px) !important;
+  height: clamp(40px, calc(40px * var(--ui-scale, 0.99)), 58px) !important;
 }
 
 .modern-search-trigger svg {
-  width: clamp(16px, calc(17px * var(--ui-scale, 1.1)), 23px);
-  height: clamp(16px, calc(17px * var(--ui-scale, 1.1)), 23px);
+  width: clamp(16px, calc(17px * var(--ui-scale, 0.99)), 23px);
+  height: clamp(16px, calc(17px * var(--ui-scale, 0.99)), 23px);
 }
 
 :root[data-density="normal"] .modern-date-row {
@@ -13616,7 +13616,7 @@ nav.seg button[aria-selected="true"] {
   padding: 1px 7px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1.1)), 14px);
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 0.99)), 14px);
   font-weight: 700;
   color: #fbbf24;
   background: rgba(245, 158, 11, 0.14);
@@ -13649,7 +13649,7 @@ nav.seg button[aria-selected="true"] {
 
 .tc-track-row,
 .tc-track-segment {
-  height: clamp(19px, calc(20px * var(--ui-scale, 1.1)), 26px) !important;
+  height: clamp(19px, calc(20px * var(--ui-scale, 0.99)), 26px) !important;
   min-height: 0 !important;
 }
 
