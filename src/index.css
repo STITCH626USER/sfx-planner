@@ -9938,21 +9938,26 @@ nav.seg button[aria-selected="true"] {
 }
 
 .modern-daily-compact-bar {
-  flex-direction: row !important;
+  flex-direction: column !important;
   align-items: center !important;
-  justify-content: space-between !important;
-  text-align: left !important;
+  justify-content: center !important;
+  text-align: center !important;
   gap: 8px !important;
-  margin-bottom: 10px !important;
+  margin-bottom: 12px !important;
   padding: 2px 2px !important;
   flex-wrap: wrap;
 }
 
 .modern-daily-date {
   font-size: 20px !important;
-  justify-content: flex-start !important;
+  justify-content: center !important;
   align-items: center !important;
+  text-align: center !important;
   gap: 5px !important;
+}
+
+.modern-daily-meta-row {
+  justify-content: center !important;
 }
 
 .modern-today-inline-dot {
