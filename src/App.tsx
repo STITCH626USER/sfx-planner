@@ -5693,34 +5693,69 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
   const [mode, setMode] = useState<'day' | 'scene' | 'global'>('day');
   const scenes = useMemo(() => listScenes(records), [records]);
   const [selectedScene, setSelectedScene] = useState<string>('ALL');
-  const [bwMode, setBwMode] = useState(false);
+  const [bwMode, setBwMode] = useState<boolean>(() => {
+    try { return localStorage.getItem('sfx_export_bw') === 'true'; } catch { return false; }
+  });
   const [busy, setBusy] = useState(false);
+  const [exportProgress, setExportProgress] = useState<string | null>(null);
 
   useEscapeKey(true, onClose);
+  useHistoryBack(true, onClose);
+
+  const daySceneCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) {
+      if (r.date === date && r.time !== 'OFF' && r.scene) set.add(r.scene);
+    }
+    return set.size;
+  }, [records, date]);
+
+  const totalDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) {
+      if (r.date && r.time !== 'OFF') set.add(r.date);
+    }
+    return set.size;
+  }, [records]);
+
+  const toggleBw = () => {
+    setBwMode(prev => {
+      const next = !prev;
+      try { localStorage.setItem('sfx_export_bw', String(next)); } catch {}
+      return next;
+    });
+  };
 
   const handleExport = async () => {
     if (busy) return;
     setBusy(true);
+    setExportProgress(null);
     try {
       const opts = { bw: bwMode };
       if (mode === 'day') {
+        setExportProgress('Génération…');
         await exportDayPdf(date, records, opts);
         showToast({ tone: 'success', message: `PDF journée exporté (${formatDateLong(date)})` });
       } else if (mode === 'scene' && selectedScene) {
         if (selectedScene === 'ALL') {
-          for (const s of scenes) {
+          for (let i = 0; i < scenes.length; i++) {
+            const s = scenes[i];
+            setExportProgress(`Génération ${i + 1}/${scenes.length}…`);
             await exportScenePdf(s, records, opts);
-            // small delay to prevent browser from blocking multiple downloads
-            await new Promise(r => setTimeout(r, 500));
+            if (i < scenes.length - 1) {
+              await new Promise(r => setTimeout(r, 420));
+            }
           }
           showToast({ tone: 'success', message: `${scenes.length} PDF de scènes exportés` });
         } else {
+          setExportProgress('Génération…');
           await exportScenePdf(selectedScene, records, opts);
           showToast({ tone: 'success', message: `PDF scène exporté (${formatDisplaySceneName(selectedScene)})` });
         }
       } else if (mode === 'global') {
+        setExportProgress('Génération…');
         await exportGlobalRecapPdf(records, opts);
-        showToast({ tone: 'success', message: 'PDF vue globale exporté' });
+        showToast({ tone: 'success', message: 'PDF Master Roster exporté' });
       }
       onClose();
     } catch (e) {
@@ -5728,56 +5763,137 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
       showToast({ tone: 'error', message: 'Erreur lors de l’export PDF.' });
     } finally {
       setBusy(false);
+      setExportProgress(null);
     }
   };
 
-
+  const ctaLabel = busy
+    ? (exportProgress || 'Génération…')
+    : mode === 'day'
+      ? 'Télécharger · Feuille du jour'
+      : mode === 'scene'
+        ? (selectedScene === 'ALL'
+            ? `Télécharger · ${scenes.length} PDF`
+            : `Télécharger · ${formatDisplaySceneName(selectedScene)}`)
+        : 'Télécharger · Master Roster';
 
   return (
-    <div className="export-overlay" data-testid="export-overlay" onClick={onClose}>
-      <div className="export-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+    <div className="export-overlay export-pdf-overlay" data-testid="export-overlay" onClick={onClose}>
+      <div className="export-modal export-pdf-modal" role="dialog" aria-modal="true" aria-label="Exporter en PDF" onClick={(e) => e.stopPropagation()}>
         <div className="export-head">
           <div className="export-title">Exporter en PDF</div>
           <button type="button" className="export-close" aria-label="Fermer" onClick={onClose}>×</button>
         </div>
-        <div className="export-body">
-          <button
-            type="button"
-            className={'export-opt' + (mode === 'day' ? ' on' : '')}
-            onClick={() => setMode('day')}
-          >
-            <span className="export-opt-title">Journée du {formatDateLong(date)}</span>
-          </button>
-          <button
-            type="button"
-            className={'export-opt' + (mode === 'scene' ? ' on' : '')}
-            onClick={() => setMode('scene')}
-          >
-            <span className="export-opt-title">Scène sur la période exportée</span>
-          </button>
-          <button
-            type="button"
-            className={'export-opt' + (mode === 'global' ? ' on' : '')}
-            onClick={() => setMode('global')}
-          >
-            <span className="export-opt-title">Vue globale</span>
-          </button>
-          {mode === 'scene' && (
-            <select
-              className="export-scene-select"
-              value={selectedScene}
-              onChange={e => setSelectedScene(e.target.value)}
+
+        <div className="export-body export-pdf-body">
+          {/* Card 1: Feuille du jour */}
+          <div className={`export-choice-card ${mode === 'day' ? 'is-on' : ''}`}>
+            <button
+              type="button"
+              className="export-choice-trigger"
+              aria-pressed={mode === 'day'}
+              onClick={() => setMode('day')}
             >
-              <option value="ALL">Toutes les scènes (un fichier par scène)</option>
-              {scenes.map(s => <option key={s} value={s}>{formatDisplaySceneName(s)}</option>)}
-            </select>
-          )}
+              <span className="export-choice-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="3" />
+                  <path d="M8 2v4M16 2v4M3 10h18" />
+                </svg>
+              </span>
+              <span className="export-choice-text">
+                <span className="export-choice-title">Feuille du jour</span>
+                <span className="export-choice-sub">{formatDateLong(date)} · {daySceneCount} scène{daySceneCount > 1 ? 's' : ''} sur A4</span>
+              </span>
+              <span className="export-choice-radio" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Card 2: Planning par scène + inline tactile chips */}
+          <div className={`export-choice-card ${mode === 'scene' ? 'is-on' : ''}`}>
+            <button
+              type="button"
+              className="export-choice-trigger"
+              aria-pressed={mode === 'scene'}
+              onClick={() => setMode('scene')}
+            >
+              <span className="export-choice-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                  <path d="M2 17l10 5 10-5" />
+                  <path d="M2 12l10 5 10-5" />
+                </svg>
+              </span>
+              <span className="export-choice-text">
+                <span className="export-choice-title">Planning par scène</span>
+                <span className="export-choice-sub">Toutes les dates importées ({totalDates} j) · 1 ou toutes les scènes</span>
+              </span>
+              <span className="export-choice-radio" aria-hidden="true" />
+            </button>
+
+            <div className={`accordion-collapse ${mode === 'scene' ? 'is-open' : ''}`} aria-hidden={mode !== 'scene'}>
+              <div className="accordion-collapse-inner">
+                <div className="export-scene-chips-wrap">
+                  <div className="export-scene-chips" role="group" aria-label="Choisir une scène à exporter">
+                    <button
+                      type="button"
+                      className={`export-scene-chip is-all ${selectedScene === 'ALL' ? 'is-selected' : ''}`}
+                      aria-pressed={selectedScene === 'ALL'}
+                      onClick={() => setSelectedScene('ALL')}
+                    >
+                      <span>Toutes ({scenes.length} PDF)</span>
+                    </button>
+                    {scenes.map(s => {
+                      const active = selectedScene === s;
+                      const dotColor = getSceneColor(cleanSceneName(s)).accent;
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          className={`export-scene-chip ${active ? 'is-selected' : ''}`}
+                          style={{ '--chip-accent': dotColor } as React.CSSProperties}
+                          aria-pressed={active}
+                          onClick={() => setSelectedScene(s)}
+                        >
+                          <span className="export-scene-chip-dot" style={{ background: dotColor }} aria-hidden="true" />
+                          <span>{formatDisplaySceneName(s)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Master Roster complet */}
+          <div className={`export-choice-card ${mode === 'global' ? 'is-on' : ''}`}>
+            <button
+              type="button"
+              className="export-choice-trigger"
+              aria-pressed={mode === 'global'}
+              onClick={() => setMode('global')}
+            >
+              <span className="export-choice-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <path d="M3 9h18M3 15h18M9 3v18" />
+                </svg>
+              </span>
+              <span className="export-choice-text">
+                <span className="export-choice-title">Master Roster complet</span>
+                <span className="export-choice-sub">Récapitulatif global de l’équipe ({totalDates} jour{totalDates > 1 ? 's' : ''})</span>
+              </span>
+              <span className="export-choice-radio" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Eco-ink toggle */}
           <button
             type="button"
             role="switch"
             aria-checked={bwMode}
             className={`readability-toggle-row export-bw-toggle ${bwMode ? 'is-on' : ''}`}
-            onClick={() => setBwMode(v => !v)}
+            onClick={toggleBw}
           >
             <div className="readability-toggle-text">
               <strong>Impression N&amp;B / Éco-encre</strong>
@@ -5788,15 +5904,17 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
             </span>
           </button>
         </div>
-        <div className="export-foot">
-          <button type="button" className="btn-link" onClick={onClose}>Annuler</button>
+
+        <div className="export-foot export-pdf-foot">
+          <button type="button" className="btn-link" onClick={onClose} disabled={busy}>Annuler</button>
           <button
             type="button"
-            className="btn"
+            className="btn export-pdf-cta"
             disabled={busy || (mode === 'scene' && !selectedScene)}
             onClick={handleExport}
           >
-            {busy ? 'Génération…' : 'Exporter'}
+            {busy && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
+            <span>{ctaLabel}</span>
           </button>
         </div>
       </div>
