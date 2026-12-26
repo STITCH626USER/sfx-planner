@@ -11715,12 +11715,6 @@ nav.seg button[aria-selected="true"] {
   .sidebar-sources-block.is-collapsed-mobile {
     display: none;
   }
-  .sidebar-nav-block .seg.is-shows-active {
-    display: none;
-  }
-  .sidebar-nav-block .seg .sidebar-shows-tab {
-    display: none !important;
-  }
 
   /* Header logo integrity: prevent right-side action pills from colliding with logo */
   .app-header {
@@ -13635,4 +13629,150 @@ nav.seg button[aria-selected="true"] {
 
 :root[data-contrast="high"] .tc-track-segment.is-done {
   opacity: 0.55;
+}
+
+/* ==========================================================================
+   MOBILE HEADER DECLUTTER, 3-TAB BAR, DATE-BAR FADE & INDIVIDUAL VIEW POLISH
+   Desktop (>= 1024px) stays untouched.
+   ========================================================================== */
+
+.sources-badge-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  padding-left: 5px;
+  border-left: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+:root[data-theme="light"] .sources-badge-plus {
+  border-left-color: rgba(4, 120, 87, 0.3);
+}
+
+.mobile-drawer-add-btn {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  /* Declutter mobile header: hide clock, duplicate theme btn, and standalone + button */
+  .app-header-actions .ma3-console-clock,
+  .app-header-actions .btn-header-theme,
+  .app-header-actions .btn-header-add {
+    display: none !important;
+  }
+
+  .app-header-actions {
+    gap: 7px !important;
+  }
+
+  .app-header-left .app-title {
+    font-size: 15.5px !important;
+  }
+
+  /* Merged "4 sem. +" drawer button */
+  .app-header-actions .btn-header-sources {
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    gap: 5px !important;
+    border-radius: 8px !important;
+  }
+
+  .mobile-drawer-add-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffb020 0%, #d97706 100%);
+    border: 1px solid #fbbf24;
+    color: #0c0f15;
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .mobile-drawer-add-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  /* 3-tab mobile navigation bar: Individuel | Vue globale | Shows */
+  .sidebar-nav-block .seg {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  .sidebar-nav-block .seg .sidebar-shows-tab {
+    display: flex !important;
+  }
+
+  .sidebar-nav-block .seg button {
+    min-height: 40px !important;
+    height: 40px !important;
+    font-size: 12px !important;
+    gap: 5px !important;
+    padding: 0 6px !important;
+    letter-spacing: 0.02em !important;
+  }
+
+  .sidebar-nav-block .seg button svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  .sources-strip.is-open {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  .sidebar-nav-block .seg button .tab-label-full {
+    display: none !important;
+  }
+
+  .sidebar-nav-block .seg button .tab-label-short {
+    display: inline !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-header-left .app-title {
+    font-size: 14.5px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .sidebar-nav-block .seg button {
+    font-size: 11px !important;
+    gap: 4px !important;
+    padding: 0 4px !important;
+  }
+
+  .sidebar-nav-block .seg button svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+}
+
+/* Smooth right-edge fade on scrollable date bar */
+.modern-date-row {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  padding-right: 18px !important;
+}
+
+/* Tighter top spacing in Planning Individuel now that redundant hero title is removed */
+.recherche-panel-container {
+  padding-top: 6px !important;
 }

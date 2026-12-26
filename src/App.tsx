@@ -66,6 +66,16 @@ function formatDateLong(iso: string): string {
   return `${dayName} ${parseInt(m[3], 10)} ${monthName} ${m[1]}`;
 }
 
+function formatDateShortFr(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  const dObj = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+  const dayFull = DAY_FR_FULL_MAP[dObj.getDay()] || '';
+  const dayShort = dayFull ? `${dayFull.slice(0, 3)}.` : '';
+  const monthShort = MONTH_FR[m[2]] || m[2];
+  return `${dayShort} ${parseInt(m[3], 10)} ${monthShort}`.trim();
+}
+
 function formatDateParts(iso: string): { dayName: string; dayNum: string; monthName: string; year: string } | null {
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
@@ -2087,12 +2097,17 @@ export default function App() {
                 type="button"
                 className={`btn-header-sources ${showSourcesDrawer ? 'is-open' : ''}`}
                 onClick={() => setShowSourcesDrawer(v => !v)}
-                title="Gérer les semaines importées"
+                title="Gérer les semaines importées ou ajouter un PDF"
                 aria-expanded={showSourcesDrawer}
                 data-testid="btn-toggle-sources"
               >
-                <span className="sources-badge-dot" />
+                {loading ? (
+                  <span className="spinner" style={{ width: 10, height: 10, borderWidth: 1.5 }} />
+                ) : (
+                  <span className="sources-badge-dot" />
+                )}
                 <span>{sources.length} sem.</span>
+                <span className="sources-badge-plus" aria-hidden="true">+</span>
               </button>
             )}
             <button
@@ -2178,12 +2193,21 @@ export default function App() {
                     >×</button>
                   </span>
                 ))}
+              <button
+                type="button"
+                className="mobile-drawer-add-btn"
+                onClick={() => fileRef.current?.click()}
+                disabled={loading}
+                title="Ajouter d'autres plannings PDF"
+              >
+                {loading ? 'Lecture…' : '+ Ajouter PDF'}
+              </button>
             </div>
           </div>
         )}
 
         <div className="sidebar-nav-block" style={{ marginTop: sources.length > 0 ? 4 : 8, marginBottom: 4 }}>
-          <nav className={`seg ${tab === 'shows' ? 'is-shows-active' : ''}`} role="tablist" aria-label="Catégories">
+          <nav className="seg" role="tablist" aria-label="Catégories">
             <button
               role="tab"
               aria-selected={tab === 'recherche'}
@@ -2224,19 +2248,6 @@ export default function App() {
               <span className="tab-label-short">Shows</span>
             </button>
           </nav>
-
-          {tab === 'shows' && (
-            <div className="mobile-shows-back" style={{ padding: '2px 4px', marginTop: 6 }}>
-              <button
-                type="button"
-                className="btn-back"
-                onClick={() => setTab(previousTab || 'daily')}
-                style={{ width: '100%', justifyContent: 'center', fontWeight: 600 }}
-              >
-                <IconArrowLeft /> Retour planning
-              </button>
-            </div>
-          )}
         </div>
 
         {tab === 'daily' && sidebarDailyScenes.length > 0 && (
@@ -2478,201 +2489,7 @@ export default function App() {
 
 
 
-interface SparkParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  alpha: number;
-  decay: number;
-  size: number;
-  flicker: number;
-}
 
-interface ShellRocket {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  vx: number;
-  vy: number;
-  color: string;
-  trail: Array<{ x: number; y: number; alpha: number }>;
-}
-
-const SFX_SHOW_COLORS = [
-  '#ff2a5f', // Rose néon pyrotechnique
-  '#ff9500', // Or incandescent Disney
-  '#ffd60a', // Étoile dorée
-  '#00f0ff', // Cyan électrique
-  '#bf5af2', // Violet majestueux
-  '#30d158', // Émeraude vive
-  '#ff3b30', // Rouge pétillant
-  '#ffffff', // Blanc phosphorescent
-];
-
-function RealisticHeaderFireworks() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animId: number;
-    let particles: SparkParticle[] = [];
-    let rockets: ShellRocket[] = [];
-    let lastLaunch = 0;
-    let isMounted = true;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(rect.width * dpr, 300);
-      canvas.height = Math.max(rect.height * dpr, 150);
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const createExplosion = (x: number, y: number, color: string) => {
-      const count = 35 + Math.floor(Math.random() * 25);
-      const isGoldCrackle = Math.random() < 0.25;
-      for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = (0.8 + Math.random() * 3.5) * (canvas.width / 400);
-        particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.4,
-          color: isGoldCrackle ? (Math.random() < 0.5 ? '#ffe066' : '#ffffff') : color,
-          alpha: 1,
-          decay: 0.014 + Math.random() * 0.016,
-          size: 1.2 + Math.random() * 1.8,
-          flicker: Math.random() * 0.4,
-        });
-      }
-    };
-
-    const launchRocket = () => {
-      const w = canvas.width;
-      const h = canvas.height;
-      const tx = w * (0.15 + Math.random() * 0.7);
-      const ty = h * (0.15 + Math.random() * 0.45);
-      const x = tx + (Math.random() - 0.5) * (w * 0.2);
-      const y = h + 10;
-      const duration = 28 + Math.random() * 14;
-      rockets.push({
-        x,
-        y,
-        tx,
-        ty,
-        vx: (tx - x) / duration,
-        vy: (ty - y) / duration,
-        color: SFX_SHOW_COLORS[Math.floor(Math.random() * SFX_SHOW_COLORS.length)],
-        trail: [],
-      });
-    };
-
-    const loop = (time: number) => {
-      if (!isMounted) return;
-
-      // Boucle continue : tir toutes les 700ms à 1400ms
-      if (time - lastLaunch > 750 + Math.random() * 650) {
-        launchRocket();
-        if (Math.random() < 0.35) {
-          setTimeout(launchRocket, 180);
-        }
-        lastLaunch = time;
-      }
-
-      // Effet fondu de traînée lumineuse subtil (lueur sombre)
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'lighter';
-
-      // Rendu des fusées montantes avec comète
-      for (let i = rockets.length - 1; i >= 0; i--) {
-        const r = rockets[i];
-        r.trail.push({ x: r.x, y: r.y, alpha: 0.85 });
-        if (r.trail.length > 5) r.trail.shift();
-
-        // Dessin de la traînée dorée/étincelle
-        for (const t of r.trail) {
-          ctx.beginPath();
-          ctx.arc(t.x, t.y, 1.2, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 215, 100, ' + t.alpha + ')';
-          ctx.fill();
-          t.alpha *= 0.7;
-        }
-
-        r.x += r.vx;
-        r.y += r.vy;
-
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
-        ctx.shadowColor = r.color;
-        ctx.shadowBlur = 10;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        if (r.y <= r.ty || r.vy >= 0) {
-          createExplosion(r.x, r.y, r.color);
-          rockets.splice(i, 1);
-        }
-      }
-
-      // Rendu des étincelles avec gravité et scintillement
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.045; // Gravité réaliste
-        p.vx *= 0.985;
-        p.vy *= 0.985;
-        p.alpha -= p.decay;
-
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-
-        const renderAlpha = Math.max(0, Math.min(1, p.alpha + (Math.random() - 0.5) * p.flicker));
-        ctx.save();
-        ctx.globalAlpha = renderAlpha;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 6;
-        ctx.fill();
-        ctx.restore();
-      }
-
-      animId = requestAnimationFrame(loop);
-    };
-
-    animId = requestAnimationFrame(loop);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animId);
-    };
-  }, []);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className="recherche-fireworks-canvas"
-      aria-hidden="true"
-    />
-  );
-}
 
 function shortName(n: string): string {
   let name = n.replace(/\.pdf$/i, '');
@@ -2756,7 +2573,8 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
       .filter(r => r.employee === pinnedEmployee && r.time !== 'OFF' && r.date >= refDate)
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
     if (nextShift) {
-      return `Prochain · ${formatDateLong(nextShift.date)} · ${formatDisplaySceneName(nextShift.scene)}`;
+      const shiftStr = nextShift.shiftTime || nextShift.time;
+      return `Prochain · ${formatDateShortFr(nextShift.date)} · ${formatDisplaySceneName(nextShift.scene)}${shiftStr ? ` · ${shiftStr}` : ''}`;
     }
     return `${countActiveDays(records, pinnedEmployee)} jour(s) actif(s)`;
   }, [pinnedEmployee, records, activeDate]);
@@ -2790,14 +2608,6 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
 
   return (
     <div data-testid="panel-recherche" className={`recherche-panel-container ${query.trim() ? 'has-query' : ''}`}>
-      <div className="recherche-header">
-        <RealisticHeaderFireworks />
-        <h2 className="recherche-title">
-          Planning <span className="recherche-title-accent">Individuel</span>
-        </h2>
-        <p className="recherche-subtitle">Recherchez un technicien pour afficher son planning complet ou l'exporter en PDF.</p>
-      </div>
-
       <form
         className="search-wrap"
         role="search"
@@ -2824,7 +2634,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
           data-form-type="search"
           data-dashlane-ignore="true"
           data-private="true"
-          placeholder="Rechercher..."
+          placeholder={`Rechercher un technicien (${employees.length})…`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -2957,7 +2767,6 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
                       {countWeeks(records, name)} semaine(s) · {countActiveDays(records, name)} jour(s) actif(s)
                     </div>
                   </div>
-                  <span className="row-arrow"><IconChevron /></span>
                 </button>
                 <button
                   type="button"
