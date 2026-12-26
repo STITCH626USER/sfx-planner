@@ -445,7 +445,7 @@ function DlpShowsPanel() {
             </div>
             <div style={{ minWidth: 0 }}>
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--fg)', letterSpacing: '-0.02em' }}>
-                Shows &amp; Météo
+                Show &amp; Météo
               </h2>
               <div style={{ fontSize: 12, color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 3, flexWrap: 'wrap' }}>
                 <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
@@ -2360,8 +2360,8 @@ export default function App() {
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
-              <span className="tab-label-full">Shows &amp; Météo</span>
-              <span className="tab-label-short">Shows</span>
+              <span className="tab-label-full">Show &amp; Météo</span>
+              <span className="tab-label-short">Show &amp; Météo</span>
             </button>
           </nav>
         </div>

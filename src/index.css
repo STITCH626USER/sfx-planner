@@ -13936,9 +13936,7 @@ nav.seg button[aria-selected="true"] {
   .app-header-left .app-title {
     font-size: 14.5px !important;
   }
-}
 
-@media (max-width: 420px) {
   .sidebar-nav-block .seg button {
     font-size: 11px !important;
     gap: 4px !important;
@@ -13946,8 +13944,8 @@ nav.seg button[aria-selected="true"] {
   }
 
   .sidebar-nav-block .seg button svg {
-    width: 14px !important;
-    height: 14px !important;
+    width: 13px !important;
+    height: 13px !important;
   }
 }
 
