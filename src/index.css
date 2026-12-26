@@ -15825,3 +15825,533 @@ nav.seg button[aria-selected="true"] {
 .dlp-show-name {
   letter-spacing: -0.02em;
 }
+
+/* ==========================================================================
+   ZERO-JUMP GLOBAL SEARCH POPOVER (in-place bar + floating instant results)
+   ========================================================================== */
+.daily-date-bar {
+  position: relative !important;
+}
+
+.daily-search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(4, 6, 12, 0.42);
+}
+
+:root[data-theme="light"] .daily-search-backdrop {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+.daily-date-bar .inline-daily-search-bar {
+  margin-top: 0 !important;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px !important;
+}
+
+.daily-search-results-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 65;
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-modal);
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+:root[data-theme="light"] .daily-search-results-panel {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+}
+
+.daily-search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 18px 14px;
+  text-align: center;
+  font-size: clamp(11.5px, calc(12.5px * var(--ui-scale, 1)), 16px);
+  color: var(--fg-muted);
+}
+
+.daily-search-empty strong {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.daily-search-result-row {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.daily-search-result-row.is-scene {
+  cursor: pointer;
+}
+
+.daily-search-result-row:hover,
+.daily-search-result-row.is-active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+:root[data-theme="light"] .daily-search-result-row:hover,
+:root[data-theme="light"] .daily-search-result-row.is-active {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.daily-search-result-hit {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.daily-search-dot {
+  width: 8.5px;
+  height: 8.5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.daily-search-result-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.daily-search-result-name {
+  font-size: clamp(12px, calc(13.5px * var(--ui-scale, 1)), 18px);
+  line-height: 1.25;
+  color: var(--fg-muted);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.daily-search-result-name strong {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.daily-search-star {
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .daily-search-star {
+  color: #d97706;
+}
+
+.daily-search-kind-tag {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 13px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg-muted);
+}
+
+:root[data-theme="light"] .daily-search-kind-tag {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.daily-search-result-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px);
+  color: var(--fg-dim);
+}
+
+.daily-search-scene-tag {
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid;
+  line-height: 1.3;
+}
+
+.daily-search-role-tag {
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg-muted);
+}
+
+:root[data-theme="light"] .daily-search-role-tag {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.daily-search-result-time {
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  font-weight: 700;
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px);
+  color: var(--fg);
+}
+
+.daily-search-fiche-btn {
+  appearance: none;
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15px);
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.daily-search-fiche-btn:hover {
+  border-color: var(--amber);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+:root[data-theme="light"] .daily-search-fiche-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .daily-search-fiche-btn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.daily-search-go-arrow {
+  color: var(--amber);
+  font-weight: 800;
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.compact-team-row.is-active-match {
+  box-shadow: inset 3px 0 0 var(--amber), 0 0 0 1px rgba(245, 158, 11, 0.55) !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+:root[data-theme="light"] .compact-team-row.is-active-match {
+  background: #fef3c7 !important;
+  box-shadow: inset 3px 0 0 #d97706, 0 0 0 1px rgba(217, 119, 6, 0.5) !important;
+}
+
+/* ==========================================================================
+   UNIVERSAL --ui-scale / --ui-time-boost COVERAGE (Map, Weather, Shows, PDF)
+   ========================================================================== */
+/* Carte des scènes */
+.scene-map-head .export-title {
+  font-size: clamp(15px, calc(16.5px * var(--ui-scale, 1)), 22px) !important;
+}
+
+.scene-map-subtitle {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.scene-map-filters button,
+.scene-map-layer-switch button {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
+}
+
+.scene-map-wind-pill {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
+}
+
+.scene-map-recenter-btn {
+  font-size: clamp(10.5px, calc(11px * var(--ui-scale, 1)), 15px) !important;
+}
+
+.sfx-map-pin-count {
+  font-size: clamp(10.5px, calc(11px * var(--ui-scale, 1)), 15px) !important;
+}
+
+.sfx-map-pin-label {
+  font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.scene-map-loc-title {
+  font-size: clamp(13px, calc(14.5px * var(--ui-scale, 1)), 20px) !important;
+}
+
+.scene-map-loc-meta {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.scene-map-gmaps-btn {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.scene-map-scene-name {
+  font-size: clamp(11.5px, calc(12.5px * var(--ui-scale, 1)), 17px) !important;
+}
+
+.scene-map-scene-time {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
+}
+
+.scene-map-scene-count {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 15px) !important;
+}
+
+.scene-map-tech-chip {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16.5px) !important;
+}
+
+.scene-map-tech-time {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px) !important;
+}
+
+.scene-map-jump-btn {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.scene-map-empty,
+.scene-map-unmapped {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15px) !important;
+}
+
+/* Show & Météo (cockpit, humidité, sparkline, équipes, relâches) */
+.dlp-view-card h2 {
+  font-size: clamp(17px, calc(20px * var(--ui-scale, 1)), 28px) !important;
+}
+
+.dlp-auto-refresh-pill,
+.btn-refresh-dlp {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
+}
+
+.dlp-weather-top-humidity,
+.dlp-weather-top-dir,
+.dlp-weather-preview-pill,
+.dlp-wind-peak-pill,
+.dlp-weather-toggle-btn,
+.dlp-weather-live-reset {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
+}
+
+.dlp-cockpit-mode-tag {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 13.5px) !important;
+}
+
+.dlp-margin-caption {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.dlp-sparkline-title,
+.dlp-sparkline-legend,
+.dlp-sparkline-axis {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.dlp-sparkline-threshold-tag {
+  font-size: clamp(8.5px, calc(9px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+.dlp-hour-humidity {
+  font-size: clamp(9.5px, calc(10px * var(--ui-scale, 1)), 14px) !important;
+}
+
+.dlp-hour-now-badge {
+  font-size: clamp(8.5px, calc(9px * var(--ui-scale, 1)), 12.5px) !important;
+}
+
+.dlp-team-date-notice,
+.dlp-team-date-btn {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.dlp-show-team-head,
+.dlp-show-team-jump {
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 15px) !important;
+}
+
+.dlp-show-tech-chip {
+  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.dlp-show-tech-role {
+  font-size: clamp(9px, calc(9.5px * var(--ui-scale, 1)), 13.5px) !important;
+}
+
+.dlp-show-tech-time {
+  font-size: clamp(10px, calc(10.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px) !important;
+}
+
+.dlp-relache-note {
+  font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 17.5px) !important;
+}
+
+/* Modale Exporter PDF */
+.export-choice-title {
+  font-size: clamp(13px, calc(14.5px * var(--ui-scale, 1)), 19px) !important;
+}
+
+.export-choice-sub {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+.export-scene-chip {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 16px) !important;
+}
+
+/* ==========================================================================
+   SMARTPHONE READABILITY GUARDS (prevent overflow at high --ui-scale)
+   ========================================================================== */
+@media (max-width: 639px) {
+  .scene-map-sheet {
+    max-height: 44vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .scene-map-sheet-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .scene-map-loc-title {
+    font-size: clamp(13px, calc(14px * var(--ui-scale, 1)), 17.5px) !important;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .scene-map-tech-chip {
+    white-space: normal;
+    max-width: 100%;
+    font-size: clamp(11px, calc(11.5px * var(--ui-scale, 1)), 14.5px) !important;
+  }
+
+  .scene-map-scene-pill {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .scene-map-wind-pill {
+    font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
+  }
+
+  .dlp-weather-temp-badge {
+    font-size: clamp(20px, calc(23px * var(--ui-scale, 1)), 29px) !important;
+  }
+
+  .dlp-wind-val {
+    font-size: clamp(13px, calc(15px * var(--ui-scale, 1)), 19.5px) !important;
+  }
+
+  .dlp-wind-val-dir {
+    font-size: clamp(11.5px, calc(13px * var(--ui-scale, 1)), 16.5px) !important;
+  }
+
+  .dlp-metric-gust-gauge {
+    min-width: 0 !important;
+  }
+
+  .dlp-margin-caption {
+    white-space: normal !important;
+    line-height: 1.25;
+  }
+
+  .dlp-hour-card {
+    flex: 0 0 clamp(76px, calc(82px * var(--ui-scale, 1)), 104px) !important;
+  }
+
+  .dlp-park-hours-badge {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .dlp-park-hours-val {
+    font-size: clamp(10.5px, calc(12px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 15.5px) !important;
+  }
+
+  .dlp-show-name {
+    font-size: clamp(13.5px, calc(15px * var(--ui-scale, 1)), 19.5px) !important;
+  }
+
+  .dlp-show-tech-chip {
+    white-space: normal;
+    max-width: 100%;
+    font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 14.5px) !important;
+  }
+
+  .daily-search-results-panel {
+    max-height: min(44vh, 320px);
+  }
+}
+
+@media (max-width: 480px) {
+  .modern-daily-date {
+    font-size: clamp(17px, calc(19.5px * var(--ui-scale, 1)), 24px) !important;
+  }
+
+  .modern-scene-name {
+    font-size: clamp(17px, calc(19px * var(--ui-scale, 1)), 23px) !important;
+  }
+
+  .compact-name {
+    font-size: clamp(12px, calc(13px * var(--ui-scale, 1)), 16.5px) !important;
+  }
+
+  .compact-team-row .time-pill {
+    font-size: clamp(11px, calc(12px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
+  }
+
+  .role-pill {
+    font-size: clamp(9.5px, calc(10.5px * var(--ui-scale, 1)), 13px) !important;
+  }
+
+  .daily-search-result-row {
+    flex-wrap: wrap;
+  }
+}

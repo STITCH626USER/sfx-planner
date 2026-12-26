@@ -4315,6 +4315,30 @@ function SceneDetail({
   );
 }
 
+type DailySearchResult =
+  | {
+      kind: 'scene';
+      id: string;
+      sceneKey: string;
+      displayScene: string;
+      accent: string;
+      count: number;
+      amplitude: string;
+    }
+  | {
+      kind: 'tech';
+      id: string;
+      sceneKey: string;
+      displayScene: string;
+      accent: string;
+      rawEmp: string;
+      last: string;
+      first: string;
+      role: string;
+      time: string;
+      isMe: boolean;
+    };
+
 function DailyDateBar({
   records,
   date,
@@ -4322,12 +4346,15 @@ function DailyDateBar({
   searchOpen,
   searchValue = '',
   searchMatchCount = 0,
+  searchResults = [],
   activeMatchIdx = 0,
   onPrevMatch,
   onNextMatch,
   onOpenSearch,
   onSearchChange,
   onCloseSearch,
+  onPickResult,
+  onOpenEmployee,
   searchInputRef,
 }: {
   records: PlanningRecord[];
@@ -4336,12 +4363,15 @@ function DailyDateBar({
   searchOpen?: boolean;
   searchValue?: string;
   searchMatchCount?: number;
+  searchResults?: DailySearchResult[];
   activeMatchIdx?: number;
   onPrevMatch?: () => void;
   onNextMatch?: () => void;
   onOpenSearch?: () => void;
   onSearchChange?: (val: string) => void;
   onCloseSearch?: () => void;
+  onPickResult?: (item: DailySearchResult) => void;
+  onOpenEmployee?: (rawEmp: string) => void;
   searchInputRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const dates = useMemo(() => {
@@ -4358,84 +4388,154 @@ function DailyDateBar({
   if (dates.length === 0) return null;
 
   const showSearchInput = Boolean(searchOpen || searchValue.trim());
+  const hasQuery = Boolean(searchValue.trim());
+  const clampedActive = searchResults.length > 0 ? Math.min(activeMatchIdx, searchResults.length - 1) : 0;
 
   return (
     <div className="daily-date-bar" data-testid="daily-date-bar">
-      <DatePicker
-        dates={dates}
-        date={date}
-        records={records}
-        onChange={onDateChange}
-        hasSearchTrigger={Boolean(onOpenSearch)}
-        searchActive={showSearchInput}
-        searchValue={searchValue}
-        onToggleSearch={() => {
-          if (showSearchInput) {
-            onCloseSearch?.();
-          } else {
-            onOpenSearch?.();
-          }
-        }}
-      />
-      {showSearchInput && onSearchChange && (
-        <div className="inline-daily-search-bar animate-fade-in" role="search">
-          <span className="inline-search-icon" aria-hidden="true">
-            <IconSearch />
-          </span>
-          <NoAutofillSearchBox
-            inputRef={searchInputRef}
-            className="inline-daily-search-input"
-            value={searchValue}
-            onChange={onSearchChange}
-            placeholder="Rechercher sur cette journée..."
-            ariaLabel="Rechercher sur cette journée"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                onCloseSearch?.();
-              } else if (e.key === 'Enter' && searchMatchCount > 1) {
-                e.preventDefault();
-                if (e.shiftKey) onPrevMatch?.();
-                else onNextMatch?.();
-              }
-            }}
-          />
-          {searchValue.trim() && (
-            <span className={searchMatchCount > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
-              {searchMatchCount > 0
-                ? (searchMatchCount > 1 ? `${Math.min(activeMatchIdx + 1, searchMatchCount)}/${searchMatchCount}` : '1 trouvé')
-                : '0'}
+      {!showSearchInput ? (
+        <DatePicker
+          dates={dates}
+          date={date}
+          records={records}
+          onChange={onDateChange}
+          hasSearchTrigger={Boolean(onOpenSearch)}
+          searchActive={false}
+          searchValue={searchValue}
+          onToggleSearch={() => onOpenSearch?.()}
+        />
+      ) : (
+        onSearchChange && (
+          <div className="inline-daily-search-bar" role="search">
+            <span className="inline-search-icon" aria-hidden="true">
+              <IconSearch />
             </span>
-          )}
-          {searchValue.trim() && searchMatchCount > 1 && onPrevMatch && onNextMatch && (
-            <div className="search-nav-controls">
-              <button
-                type="button"
-                className="search-nav-btn"
-                aria-label="Résultat précédent"
-                title="Précédent (Shift+Entrée)"
-                onClick={onPrevMatch}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="search-nav-btn"
-                aria-label="Résultat suivant"
-                title="Suivant (Entrée)"
-                onClick={onNextMatch}
-              >
-                ↓
-              </button>
+            <NoAutofillSearchBox
+              inputRef={searchInputRef}
+              className="inline-daily-search-input"
+              value={searchValue}
+              onChange={onSearchChange}
+              placeholder="Nom, rôle ou scène sur ce jour..."
+              ariaLabel="Rechercher sur cette journée"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  onCloseSearch?.();
+                } else if (e.key === 'ArrowDown' && searchResults.length > 0) {
+                  e.preventDefault();
+                  onNextMatch?.();
+                } else if (e.key === 'ArrowUp' && searchResults.length > 0) {
+                  e.preventDefault();
+                  onPrevMatch?.();
+                } else if (e.key === 'Enter' && searchResults.length > 0) {
+                  e.preventDefault();
+                  onPickResult?.(searchResults[clampedActive]);
+                }
+              }}
+            />
+            {hasQuery && (
+              <span className={searchMatchCount > 0 ? 'search-match-badge' : 'search-no-match-badge'}>
+                {searchMatchCount}
+              </span>
+            )}
+            <button
+              type="button"
+              className="inline-daily-search-close"
+              onClick={() => onCloseSearch?.()}
+              aria-label="Fermer la recherche"
+            >
+              ✕
+            </button>
+          </div>
+        )
+      )}
+
+      {showSearchInput && hasQuery && (
+        <div className="daily-search-results-panel" role="listbox" aria-label="Résultats de recherche">
+          {searchResults.length === 0 ? (
+            <div className="daily-search-empty">
+              <strong>Aucun technicien ou scène trouvé ce jour</strong>
+              <span>Change de date ou utilise l’onglet Individuel</span>
             </div>
+          ) : (
+            searchResults.map((item, idx) => {
+              const isActive = idx === clampedActive;
+              if (item.kind === 'scene') {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    className={`daily-search-result-row is-scene ${isActive ? 'is-active' : ''}`}
+                    onClick={() => onPickResult?.(item)}
+                  >
+                    <span className="daily-search-dot" style={{ background: item.accent }} aria-hidden="true" />
+                    <span className="daily-search-result-main">
+                      <span className="daily-search-result-name">
+                        <strong>{item.displayScene}</strong>
+                        <span className="daily-search-kind-tag">Scène</span>
+                      </span>
+                      <span className="daily-search-result-meta">
+                        {item.amplitude && <span className="daily-search-result-time">{item.amplitude}</span>}
+                        <span>{item.count} tech{item.count > 1 ? 's' : ''}</span>
+                      </span>
+                    </span>
+                    <span className="daily-search-go-arrow" aria-hidden="true">→</span>
+                  </button>
+                );
+              }
+              return (
+                <div
+                  key={item.id}
+                  role="option"
+                  aria-selected={isActive}
+                  className={`daily-search-result-row is-tech ${isActive ? 'is-active' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="daily-search-result-hit"
+                    onClick={() => onPickResult?.(item)}
+                  >
+                    <span className="daily-search-dot" style={{ background: item.accent }} aria-hidden="true" />
+                    <span className="daily-search-result-main">
+                      <span className="daily-search-result-name">
+                        {item.isMe && <span className="daily-search-star" aria-hidden="true">★ </span>}
+                        <strong>{item.last}</strong>
+                        {item.first ? ` ${item.first}` : ''}
+                      </span>
+                      <span className="daily-search-result-meta">
+                        <span
+                          className="daily-search-scene-tag"
+                          style={{
+                            borderColor: `${item.accent}55`,
+                            background: `${item.accent}1a`,
+                            color: item.accent,
+                          }}
+                        >
+                          {item.displayScene}
+                        </span>
+                        {item.role && <span className="daily-search-role-tag">{item.role}</span>}
+                        {item.time && <span className="daily-search-result-time">{item.time}</span>}
+                      </span>
+                    </span>
+                  </button>
+                  {onOpenEmployee && (
+                    <button
+                      type="button"
+                      className="daily-search-fiche-btn"
+                      aria-label={`Ouvrir le planning individuel de ${item.last}${item.first ? ` ${item.first}` : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenEmployee(item.rawEmp);
+                      }}
+                    >
+                      Fiche
+                    </button>
+                  )}
+                </div>
+              );
+            })
           )}
-          <button
-            type="button"
-            className="inline-daily-search-close"
-            onClick={() => onCloseSearch?.()}
-            aria-label="Fermer la recherche"
-          >
-            ✕
-          </button>
         </div>
       )}
     </div>
@@ -4469,6 +4569,8 @@ function DailyPanel({
   });
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(() => new Set());
   const [highlightedScene, setHighlightedScene] = useState<string | null>(null);
+  const [highlightedRowKey, setHighlightedRowKey] = useState<string | null>(null);
+  const highlightRowTimerRef = useRef<number | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [onlyActiveNow, setOnlyActiveNow] = useState(false);
   const [myProfile] = useMyProfile();
@@ -4613,6 +4715,15 @@ function DailyPanel({
 
   useHistoryBack(Boolean(selectedEmployee), handleBackFromEmployee);
   useHistoryBack(showExport, () => setShowExport(false));
+  useHistoryBack(searchExpanded, () => handleCloseSearch());
+
+  useEffect(() => {
+    return () => {
+      if (highlightRowTimerRef.current !== null) {
+        window.clearTimeout(highlightRowTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (selectedEmployee || showExport) return;
@@ -4670,21 +4781,6 @@ function DailyPanel({
   }, [allWorkingForDate, dailySearch]);
 
   const isSearching = !!dailySearch.trim();
-
-  // Scroll to active highlighted match when search or index changes
-  useEffect(() => {
-    if (!isSearching || searchMatchingEmployees.size === 0) return;
-    const timer = setTimeout(() => {
-      const matches = Array.from(document.querySelectorAll('.compact-team-row.is-highlighted'));
-      if (matches.length === 0) return;
-      matches.forEach(el => el.classList.remove('is-active-match'));
-      const clampedIdx = ((activeMatchIdx % matches.length) + matches.length) % matches.length;
-      const target = matches[clampedIdx];
-      target.classList.add('is-active-match');
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 90);
-    return () => clearTimeout(timer);
-  }, [dailySearch, isSearching, searchMatchingEmployees, activeMatchIdx, onlyActiveNow]);
 
   const byScene = useMemo(() => {
     const dateToScenes = new Map<string, Array<{ time: string, clean: string }>>();
@@ -5022,22 +5118,123 @@ function DailyPanel({
     return filtered;
   }, [byScene, onlyActiveNow, timelineData?.showPlayhead, timelineData?.effNow]);
 
-  const totalHighlightMatches = useMemo(() => {
-    if (!isSearching) return 0;
-    let total = 0;
-    for (const [, recs] of displayedByScene) {
-      for (const rec of recs) {
-        const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
-        if (searchMatchingEmployees.has(rawEmp)) total++;
+  const dailySearchResults = useMemo<DailySearchResult[]>(() => {
+    const q = dailySearch.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!q) return [];
+    const results: DailySearchResult[] = [];
+    const fmtMinClock = (m: number) => {
+      const norm = ((m % 1440) + 1440) % 1440;
+      return `${Math.floor(norm / 60).toString().padStart(2, '0')}:${(norm % 60).toString().padStart(2, '0')}`;
+    };
+    const normalizeStr = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    for (const [scene, recs] of byScene) {
+      const displayScene = formatDisplaySceneName(scene);
+      const cleanScene = cleanSceneName(scene);
+      const accent = getSceneColor(cleanScene).accent;
+      if (normalizeStr(displayScene).includes(q) || normalizeStr(cleanScene).includes(q)) {
+        let sMin = Infinity;
+        let sMax = -Infinity;
+        for (const r of recs) {
+          const rng = parseRange(getDisplayedSceneTime(r));
+          if (!rng) continue;
+          const s = rng.start;
+          const e = rng.end <= s ? rng.end + 1440 : rng.end;
+          if (s < sMin) sMin = s;
+          if (e > sMax) sMax = e;
+        }
+        results.push({
+          kind: 'scene',
+          id: `scene-${scene}`,
+          sceneKey: scene,
+          displayScene,
+          accent,
+          count: recs.length,
+          amplitude: sMin < Infinity && sMax > -Infinity ? `${fmtMinClock(sMin)}–${fmtMinClock(sMax)}` : '',
+        });
       }
     }
-    return total;
-  }, [displayedByScene, isSearching, searchMatchingEmployees]);
+
+    for (const [scene, recs] of byScene) {
+      const displayScene = formatDisplaySceneName(scene);
+      const accent = getSceneColor(cleanSceneName(scene)).accent;
+      for (const rec of recs) {
+        const rawEmp = (rec as PlanningRecord & { originalEmployeeName?: string }).originalEmployeeName || rec.employee;
+        const prettyEmp = prettyName(rec.employee);
+        const cleanedRole = rec.role ? cleanRoleLabel(rec.role) : '';
+        const showRole = cleanedRole && cleanedRole.toLowerCase() !== 'tech' ? cleanedRole : '';
+        const hay = `${normalizeStr(prettyEmp)} ${normalizeStr(rawEmp)} ${normalizeStr(showRole)}`;
+        if (hay.includes(q)) {
+          const { last, first } = splitPrettyName(prettyEmp);
+          const dispTime = getDisplayedSceneTime(rec);
+          results.push({
+            kind: 'tech',
+            id: `tech-${scene}-${rawEmp}-${dispTime}`,
+            sceneKey: scene,
+            displayScene,
+            accent,
+            rawEmp,
+            last,
+            first,
+            role: showRole,
+            time: dispTime,
+            isMe: isSameEmployee(rawEmp, myProfile),
+          });
+        }
+      }
+    }
+
+    return results;
+  }, [byScene, dailySearch, myProfile]);
 
   const stepSearchMatch = useCallback((delta: number) => {
-    if (totalHighlightMatches <= 1) return;
-    setActiveMatchIdx(prev => (prev + delta + totalHighlightMatches) % totalHighlightMatches);
-  }, [totalHighlightMatches]);
+    if (dailySearchResults.length <= 1) return;
+    setActiveMatchIdx(prev => (prev + delta + dailySearchResults.length) % dailySearchResults.length);
+  }, [dailySearchResults.length]);
+
+  const handlePickSearchResult = useCallback((item: DailySearchResult) => {
+    setDailySearch('');
+    setSearchExpanded(false);
+    setActiveMatchIdx(0);
+    searchInputRef.current?.blur();
+
+    if (onlyActiveNow) {
+      setOnlyActiveNow(false);
+    }
+
+    setCollapsedScenes(prev => {
+      if (!prev.has(item.sceneKey)) return prev;
+      const next = new Set(prev);
+      next.delete(item.sceneKey);
+      return next;
+    });
+
+    if (item.kind === 'scene') {
+      window.setTimeout(() => jumpToScene(item.sceneKey), 60);
+      return;
+    }
+
+    const rowKey = `${item.sceneKey}||${item.rawEmp}`;
+    setHighlightedRowKey(rowKey);
+    if (highlightRowTimerRef.current !== null) {
+      window.clearTimeout(highlightRowTimerRef.current);
+    }
+    highlightRowTimerRef.current = window.setTimeout(() => {
+      setHighlightedRowKey(cur => (cur === rowKey ? null : cur));
+    }, 2200);
+
+    window.setTimeout(() => {
+      const target = Array.from(document.querySelectorAll('[data-search-row-key]')).find(
+        el => el.getAttribute('data-search-row-key') === rowKey
+      );
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        const sceneEl = document.querySelector(`[data-testid="scene-group-${item.sceneKey}"]`);
+        if (sceneEl) sceneEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 70);
+  }, [onlyActiveNow]);
 
   const allScenesCollapsed = useMemo(() => {
     if (displayedByScene.length === 0) return false;
@@ -5079,6 +5276,13 @@ function DailyPanel({
 
   return (
     <>
+      {(searchExpanded || Boolean(dailySearch.trim())) && (
+        <div
+          className="daily-search-backdrop"
+          onClick={() => handleCloseSearch()}
+          aria-hidden="true"
+        />
+      )}
       <div className="main-date-bar">
         <DailyDateBar
           records={records}
@@ -5086,13 +5290,19 @@ function DailyPanel({
           onDateChange={_onDateChange}
           searchOpen={searchExpanded}
           searchValue={dailySearch}
-          searchMatchCount={totalHighlightMatches}
+          searchMatchCount={dailySearchResults.length}
+          searchResults={dailySearchResults}
           activeMatchIdx={activeMatchIdx}
           onPrevMatch={() => stepSearchMatch(-1)}
           onNextMatch={() => stepSearchMatch(1)}
           onOpenSearch={handleOpenSearch}
           onSearchChange={setDailySearch}
           onCloseSearch={handleCloseSearch}
+          onPickResult={handlePickSearchResult}
+          onOpenEmployee={(emp) => {
+            handleCloseSearch();
+            handleSelectEmployee(emp);
+          }}
           searchInputRef={searchInputRef}
         />
       </div>
@@ -5508,9 +5718,10 @@ function DailyPanel({
                                   </div>
                                 )}
                                 <div
-                                  className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''} ${isMatch ? 'is-highlighted' : ''} ${isSearching && !isMatch ? 'is-dimmed' : ''}`}
+                                  className={`compact-team-row is-clickable ${isNewShiftGroup ? 'is-shift-group-start' : ''} ${isMe ? 'is-my-profile' : ''} ${isMatch ? 'is-highlighted' : ''} ${highlightedRowKey === `${scene}||${rawEmp}` ? 'is-active-match' : ''}`}
                                   role="button"
                                   tabIndex={0}
+                                  data-search-row-key={`${scene}||${rawEmp}`}
                                   data-testid={`scene-tech-${scene}-${rec.employee}`}
                                   aria-label={`Voir le planning de ${prettyName(rec.employee)}`}
                                   onClick={() => handleSelectEmployee(rawEmp)}
