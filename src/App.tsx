@@ -1093,7 +1093,7 @@ function PwaInstallPopup({
   return (
     <div className="pwa-install-banner pwa-install-popup animate-slide-up" role="dialog" aria-label="Installer SFX Planner">
       <div className="pwa-banner-content">
-        <img src={`${import.meta.env.BASE_URL}apple-touch-icon.png?v=4`} alt="SFX Planner" className="pwa-banner-icon" />
+        <img src={`${import.meta.env.BASE_URL}apple-touch-icon.png?v=5`} alt="SFX Planner" className="pwa-banner-icon" />
         <div className="pwa-banner-text">
           <div className="pwa-popup-title-row">
             <span className="pwa-banner-title">Installer SFX Planner</span>
@@ -5494,7 +5494,7 @@ function ScrollToTop() {
 }
 
 function Logo() {
-  const logoSrc = `${import.meta.env.BASE_URL}sfx-dragon-logo.jpg?v=4`;
+  const logoSrc = `${import.meta.env.BASE_URL}sfx-dragon-logo.jpg?v=5`;
   return (
     <img className="logo-img" src={logoSrc} alt="" width="56" height="56" decoding="async" aria-hidden="true" />
   );
@@ -5679,7 +5679,7 @@ function BugReportModal({ onClose }: { onClose: () => void }) {
               title="SFX Dragon"
             >
               <img
-                src={`${import.meta.env.BASE_URL}sfx-dragon-logo.jpg?v=4`}
+                src={`${import.meta.env.BASE_URL}sfx-dragon-logo.jpg?v=5`}
                 alt=""
                 style={{
                   width: '100%',
