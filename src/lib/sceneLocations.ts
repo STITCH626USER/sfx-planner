@@ -86,13 +86,13 @@ export const SCENE_LOCATIONS: Record<string, SceneLocation> = {
   },
   'avengers-campus': {
     id: 'avengers-campus',
-    name: 'Avengers Campus',
-    shortName: 'Campus',
-    address: 'Marvel Avengers Campus, Disney Adventure World, 77700 Chessy, France',
+    name: 'Avengers Campus · Bâtiment Milano',
+    shortName: 'Milano',
+    address: 'Bâtiment Milano — Marvel Avengers Campus, Disney Adventure World, 77700 Chessy, France',
     park: 'daw',
     parkLabel: 'Adventure World',
-    lat: 48.865493,
-    lon: 2.779336,
+    lat: 48.864526,
+    lon: 2.779484,
   },
   marina: {
     id: 'marina',
@@ -186,7 +186,11 @@ export function getSceneLocation(sceneRaw: string): SceneLocation | null {
     lower.includes('strange') ||
     lower.includes('avengers') ||
     lower.includes('campus') ||
-    lower.includes('spider')
+    lower.includes('spider') ||
+    lower.includes('milano') ||
+    lower.includes('roof') ||
+    /\brts\b/.test(lower) ||
+    clean.includes('RTS')
   ) {
     return SCENE_LOCATIONS['avengers-campus'];
   }
