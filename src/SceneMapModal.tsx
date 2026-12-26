@@ -10,6 +10,20 @@ import { fetchDlpWeather, formatWindDirection, getWindSeverity, type DailyWeathe
 type MapLayerMode = 'plan' | 'satellite';
 type ParkFilter = 'all' | ParkZone;
 
+const OSM_PLAN_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ESRI_SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const IGN_PLAN_URL =
+  'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+const IGN_SAT_URL =
+  'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+
+function formatTileUrl(template: string, coords: L.Coords): string {
+  return template
+    .replace('{z}', String(coords.z))
+    .replace('{x}', String(coords.x))
+    .replace('{y}', String(coords.y));
+}
+
 interface SceneEntry {
   sceneKey: string;
   displayName: string;
@@ -250,22 +264,52 @@ export function SceneMapModal({
   }, []);
 
   // Swap tile layer when layerMode changes (dark/light plan styling handled via CSS filter)
+  // Falls back silently to IGN Géoplateforme (Plan IGN v2 / BD ORTHO) if primary tiles fail.
   useEffect(() => {
     const group = tileGroupRef.current;
     if (!group) return;
     group.clearLayers();
 
-    if (layerMode === 'satellite') {
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Imagery © Esri',
-      }).addTo(group);
-    } else {
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap',
-      }).addTo(group);
-    }
+    const isSat = layerMode === 'satellite';
+    const primaryUrl = isSat ? ESRI_SAT_URL : OSM_PLAN_URL;
+    const primaryAttribution = isSat ? 'Imagery © Esri' : '© OpenStreetMap';
+    const fallbackUrl = isSat ? IGN_SAT_URL : IGN_PLAN_URL;
+    const fallbackAttribution = '© IGN (secours)';
+
+    const primaryLayer = L.tileLayer(primaryUrl, {
+      maxZoom: 19,
+      attribution: primaryAttribution,
+    }).addTo(group);
+
+    let disposed = false;
+    let switchedToFallback = false;
+    let errorCount = 0;
+
+    const onTileError = (e: L.TileErrorEvent) => {
+      if (disposed || !(e.tile instanceof HTMLImageElement)) return;
+      if (e.tile.dataset.ignFallback === '1') return;
+
+      e.tile.dataset.ignFallback = '1';
+      e.tile.src = formatTileUrl(fallbackUrl, e.coords);
+
+      errorCount += 1;
+      if (!switchedToFallback && errorCount >= 3) {
+        switchedToFallback = true;
+        primaryLayer.off('tileerror', onTileError);
+        group.clearLayers();
+        L.tileLayer(fallbackUrl, {
+          maxZoom: 19,
+          attribution: fallbackAttribution,
+        }).addTo(group);
+      }
+    };
+
+    primaryLayer.on('tileerror', onTileError);
+
+    return () => {
+      disposed = true;
+      primaryLayer.off('tileerror', onTileError);
+    };
   }, [layerMode]);
 
   // Render themed markers
