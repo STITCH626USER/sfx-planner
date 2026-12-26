@@ -285,6 +285,17 @@ function matchShowToTodayScenes(
   if (todaySceneEntries.length === 0) return null;
   const name = show.name.toLowerCase();
 
+  // Spectacles sans intervention SFX (confirmés par l'équipe)
+  if (
+    name.includes('tree lighting') ||
+    name.includes('christmas lighting') ||
+    name.includes('holiday gathering') ||
+    name.includes('aurora') ||
+    name.includes('goofy')
+  ) {
+    return null;
+  }
+
   let matchedEntries: Array<[string, PlanningRecord[]]> = [];
 
   const filterBy = (predicate: (cleanLower: string, cleanRaw: string) => boolean) =>
@@ -305,8 +316,21 @@ function matchShowToTodayScenes(
     matchedEntries = filterBy(l => l.includes('illumination') || l.includes('tales'));
   } else if (name.includes('cascade of lights') || name.includes('lac adventure')) {
     matchedEntries = filterBy(l => l.includes('cascade') || l.includes('lakeshow') || l.includes('lake show'));
-  } else if (name.includes('arendelle') || name.includes('reine des neiges') || name.includes('frozen')) {
-    matchedEntries = filterBy(l => l.includes('arendelle') || l.includes('frozen') || l.includes('reine des neiges'));
+  } else if (
+    name.includes('arendelle') ||
+    name.includes('ring in the season') ||
+    name.includes('elsa') ||
+    name.includes('anna') ||
+    name.includes('frozen') ||
+    name.includes('reine des neiges')
+  ) {
+    matchedEntries = filterBy(l =>
+      l.includes('arendelle') ||
+      l.includes('frozen') ||
+      l.includes('reine des neiges') ||
+      l.includes('firefly') ||
+      l.includes('atmo')
+    );
   } else if (name.includes('doctor strange') || name.includes('strange')) {
     const exact = filterBy(l => l.includes('strange'));
     matchedEntries = exact.length > 0
@@ -332,7 +356,16 @@ function matchShowToTodayScenes(
       raw.includes('RTS') ||
       l.includes('strange')
     );
-  } else if (name.includes('christmas') || name.includes('noël') || name.includes('noel') || name.includes('santa') || name.includes('mrs. claus') || name.includes('xmas')) {
+  } else if (
+    name.includes('christmas') ||
+    name.includes('noël') ||
+    name.includes('noel') ||
+    name.includes('santa') ||
+    name.includes('mrs. claus') ||
+    name.includes('xmas') ||
+    name.includes('princess holiday') ||
+    name.includes('holiday season')
+  ) {
     matchedEntries = filterBy(l => l.includes('xmas') || l.includes('noel') || l.includes('noël'));
   } else if (name.includes('halloween') || name.includes('villains') || name.includes('méchants')) {
     matchedEntries = filterBy(l => l.includes('halloween'));
@@ -343,7 +376,7 @@ function matchShowToTodayScenes(
   } else if (name.includes('théâtre du château') || name.includes('castle stage')) {
     matchedEntries = filterBy(l => l.includes('castle') || l.includes('chateau') || l.includes('château'));
   } else if (name.includes('firefly')) {
-    matchedEntries = filterBy(l => l.includes('firefly'));
+    matchedEntries = filterBy(l => l.includes('firefly') || l.includes('atmo') || l.includes('arendelle'));
   } else if (name.includes('parade')) {
     matchedEntries = filterBy(l => l.includes('parade'));
   }
@@ -379,7 +412,7 @@ function DlpShowsPanel({
   onJumpToScene,
 }: {
   records: PlanningRecord[];
-  onJumpToScene?: (sceneKey: string) => void;
+  onJumpToScene?: (sceneKey: string, targetDate: string) => void;
 }) {
   const [myProfile] = useMyProfile();
   const [shows, setShows] = useState<DlpShow[]>([]);
@@ -391,6 +424,7 @@ function DlpShowsPanel({
   const [parkFilter, setParkFilter] = useState<'ALL' | 'Disneyland Park' | 'Disney Adventure World'>('ALL');
   const [tabFilter, setTabFilter] = useState<'ALL' | 'OPERATING' | 'ENDED' | 'RELACHE'>('ALL');
   const [selectedHourStr, setSelectedHourStr] = useState<string | null>(null);
+  const [previewTeamDate, setPreviewTeamDate] = useState<string | null>(null);
   const [weatherCollapsed, setWeatherCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem('sfx_dlp_weather_collapsed') === 'true'; } catch { return false; }
   });
@@ -533,16 +567,29 @@ function DlpShowsPanel({
   }, [parkShows, tabFilter]);
 
   const todayIso = getTodayIso();
-  const todayByScene = useMemo(() => {
+  const hasTodayRecords = useMemo(
+    () => records.some(r => r.date === todayIso && r.time !== 'OFF'),
+    [records, todayIso]
+  );
+  const nearestImportedDate = useMemo(() => {
+    if (records.length === 0) return null;
+    const dates = Array.from(new Set(records.filter(r => r.time !== 'OFF').map(r => r.date))).sort();
+    if (dates.length === 0) return null;
+    return dates.find(d => d >= todayIso) || dates[dates.length - 1];
+  }, [records, todayIso]);
+
+  const effectiveTeamDate = hasTodayRecords ? todayIso : previewTeamDate;
+  const activeDayByScene = useMemo(() => {
+    if (!effectiveTeamDate) return [];
     const map = new Map<string, PlanningRecord[]>();
     for (const r of records) {
-      if (r.date !== todayIso || r.time === 'OFF' || !r.scene || isTrainingScene(r.scene)) continue;
+      if (r.date !== effectiveTeamDate || r.time === 'OFF' || !r.scene || isTrainingScene(r.scene)) continue;
       const list = map.get(r.scene) || [];
       list.push(r);
       map.set(r.scene, list);
     }
     return Array.from(map.entries());
-  }, [records, todayIso]);
+  }, [records, effectiveTeamDate]);
 
   const activeHour = weather && selectedHourStr
     ? weather.hourly.find(h => h.timeStr === selectedHourStr) || null
@@ -971,7 +1018,24 @@ function DlpShowsPanel({
             Aucun spectacle ne correspond aux critères sélectionnés.
           </div>
         ) : (
-          <div className="dlp-shows-grid">
+          <>
+            {records.length > 0 && !hasTodayRecords && nearestImportedDate && (
+              <div className="dlp-team-date-notice" role="status" data-testid="dlp-team-date-notice">
+                <span className="dlp-team-date-notice-text">
+                  {previewTeamDate
+                    ? `Équipes affichées : ${formatDateLong(previewTeamDate)}`
+                    : 'Planning du jour non importé'}
+                </span>
+                <button
+                  type="button"
+                  className="dlp-team-date-btn"
+                  onClick={() => setPreviewTeamDate(previewTeamDate ? null : nearestImportedDate)}
+                >
+                  {previewTeamDate ? 'Masquer' : `Voir l’équipe du ${formatDateShortFr(nearestImportedDate)}`}
+                </button>
+              </div>
+            )}
+            <div className="dlp-shows-grid">
             {filteredShows.map(show => {
               const isRelache = show.isRelache;
               const isEnded = !!show.isEnded;
@@ -981,7 +1045,7 @@ function DlpShowsPanel({
               const venueMatch = show.name.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
               const showTitle = venueMatch ? venueMatch[1].trim() : show.name;
               const showVenue = venueMatch ? venueMatch[2].trim() : '';
-              const matchedTeam = matchShowToTodayScenes(show, todayByScene);
+              const matchedTeam = matchShowToTodayScenes(show, activeDayByScene);
               const hasMeInTeam = Boolean(matchedTeam?.records.some(r => isSameEmployee(r.employee, myProfile)));
               return (
                 <div
@@ -1055,18 +1119,18 @@ function DlpShowsPanel({
                     </div>
                   )}
 
-                  {matchedTeam && matchedTeam.records.length > 0 && (
+                  {matchedTeam && matchedTeam.records.length > 0 && effectiveTeamDate && (
                     <div className="dlp-show-team-section">
                       <div className="dlp-show-team-head">
                         <span>
                           {hasMeInTeam && <span className="dlp-show-team-star" aria-hidden="true">★ </span>}
-                          Équipe du jour · {matchedTeam.records.length}
+                          {hasTodayRecords ? 'Équipe du jour' : `Équipe du ${formatDateShortFr(effectiveTeamDate)}`} · {matchedTeam.records.length}
                         </span>
                         {onJumpToScene && (
                           <button
                             type="button"
                             className="dlp-show-team-jump"
-                            onClick={() => onJumpToScene(matchedTeam.primarySceneKey)}
+                            onClick={() => onJumpToScene(matchedTeam.primarySceneKey, effectiveTeamDate)}
                           >
                             Vue globale →
                           </button>
@@ -1099,7 +1163,8 @@ function DlpShowsPanel({
                 </div>
               );
             })}
-          </div>
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -2639,8 +2704,8 @@ export default function App() {
           {tab === 'shows' ? (
             <DlpShowsPanel
               records={records}
-              onJumpToScene={(sceneKey) => {
-                setDailyDate(getTodayIso());
+              onJumpToScene={(sceneKey, targetDate) => {
+                setDailyDate(targetDate);
                 setTab('daily');
                 setJumpSceneReq({ scene: sceneKey, seq: Date.now() });
               }}
