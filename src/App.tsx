@@ -3187,8 +3187,8 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
         </button>
       </div>
       <div className="employee-hero-card" style={{ marginTop: 0, marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="employee-hero-row">
+          <div className="employee-hero-identity">
             <div className="employee-hero-name" data-testid="text-employee-name">
               {prettyName(name)}
             </div>
