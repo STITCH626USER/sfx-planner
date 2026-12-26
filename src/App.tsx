@@ -7,8 +7,8 @@ import {
   showToast, useToasts, dismissToast, useMyProfile, setMyProfileGlobal, isSameEmployee,
   useHistoryBack, useEscapeKey, useHorizontalSwipe,
   useReadability, isDefaultReadability, type ReadabilityPrefs, type UiDensity,
-  isInstalledPwa, markPwaInstalled, isPwaPromptSnoozed, snoozePwaPrompt,
-  dismissPwaPromptForever, detectInstallPlatform,
+  isInstalledPwa, isRunningStandalone, markPwaInstalled, clearPwaInstalled,
+  isPwaPromptSnoozed, snoozePwaPrompt, dismissPwaPromptForever, detectInstallPlatform,
 } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { EmployeeCalendarView } from './EmployeeCalendarView';
@@ -1077,15 +1077,17 @@ function IosShareGlyph() {
 function PwaInstallPopup({
   hasNativePrompt,
   onInstall,
+  onClose,
   onLater,
   onDismissForever,
 }: {
   hasNativePrompt: boolean;
   onInstall: () => void;
+  onClose: () => void;
   onLater: () => void;
   onDismissForever: () => void;
 }) {
-  useEscapeKey(true, onLater);
+  useEscapeKey(true, onClose);
   const { platform, deviceLabel } = useMemo(() => detectInstallPlatform(), []);
 
   return (
@@ -1108,7 +1110,7 @@ function PwaInstallPopup({
         <button
           type="button"
           className="pwa-popup-x"
-          onClick={onLater}
+          onClick={onClose}
           aria-label="Fermer"
         >
           ✕
@@ -1415,13 +1417,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isInstalledPwa()) {
+    if (isRunningStandalone()) {
       setAlreadyInstalled(true);
       return;
     }
 
     const handleInstallPrompt = (e: any) => {
       e.preventDefault();
+      clearPwaInstalled();
+      setAlreadyInstalled(false);
       setPwaPrompt(e);
     };
 
@@ -1437,7 +1441,7 @@ export default function App() {
     window.addEventListener('appinstalled', handleAppInstalled);
 
     let autoTimer: number | undefined;
-    if (!isPwaPromptSnoozed() && !(standbyConfig.standby && !adminBypass)) {
+    if (!isInstalledPwa() && !isPwaPromptSnoozed() && !(standbyConfig.standby && !adminBypass)) {
       autoTimer = window.setTimeout(() => {
         if (!isInstalledPwa() && !isPwaPromptSnoozed()) {
           setShowPwaBanner(true);
@@ -1467,7 +1471,7 @@ export default function App() {
   };
 
   const handlePwaLater = () => {
-    snoozePwaPrompt(7);
+    snoozePwaPrompt(2);
     setShowPwaBanner(false);
   };
 
@@ -1643,6 +1647,8 @@ export default function App() {
           'sfx_timeline_collapsed',
           'sfx_dlp_weather_collapsed',
           'sfx_pwa_snooze_until',
+          'sfx_pwa_snooze_until_v2',
+          'sfx_pwa_installed',
           'sfx_pwa_dismissed',
         ].forEach(k => localStorage.removeItem(k));
       } catch { }
@@ -2032,6 +2038,7 @@ export default function App() {
           <PwaInstallPopup
             hasNativePrompt={Boolean(pwaPrompt)}
             onInstall={handleInstallClick}
+            onClose={() => setShowPwaBanner(false)}
             onLater={handlePwaLater}
             onDismissForever={handlePwaDismissForever}
           />
@@ -2297,6 +2304,16 @@ export default function App() {
         )}
 
         <div className="sidebar-footer-meta">
+          {!alreadyInstalled && (
+            <button
+              type="button"
+              className="sidebar-install-btn"
+              onClick={() => setShowPwaBanner(true)}
+            >
+              <IconDownload />
+              <span>Installer l’app</span>
+            </button>
+          )}
           <div className="sidebar-ukg-note">
             <span aria-hidden="true">⚠️</span> Contrôle obligatoire sur UKG personnel.
           </div>
@@ -2304,12 +2321,6 @@ export default function App() {
             <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={() => setShowBugModal(true)}>Signaler un bug</button>
-            {!alreadyInstalled && (
-              <>
-                <span aria-hidden="true">·</span>
-                <button type="button" style={{ color: 'var(--amber)' }} onClick={() => setShowPwaBanner(true)}>Installer</button>
-              </>
-            )}
           </div>
         </div>
       </aside>
@@ -2486,6 +2497,7 @@ export default function App() {
         <PwaInstallPopup
           hasNativePrompt={Boolean(pwaPrompt)}
           onInstall={handleInstallClick}
+          onClose={() => setShowPwaBanner(false)}
           onLater={handlePwaLater}
           onDismissForever={handlePwaDismissForever}
         />

@@ -437,13 +437,10 @@ export type InstallPlatform = 'ios-safari' | 'ios-other' | 'android' | 'mac-safa
 
 const PWA_INSTALLED_KEY = 'sfx_pwa_installed';
 const PWA_DISMISSED_KEY = 'sfx_pwa_dismissed';
-const PWA_SNOOZE_KEY = 'sfx_pwa_snooze_until';
+const PWA_SNOOZE_KEY = 'sfx_pwa_snooze_until_v2';
 
-export function isInstalledPwa(): boolean {
+export function isRunningStandalone(): boolean {
   if (typeof window === 'undefined') return false;
-  try {
-    if (localStorage.getItem(PWA_INSTALLED_KEY) === 'true') return true;
-  } catch {}
   try {
     if (window.matchMedia('(display-mode: standalone)').matches) return true;
     if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
@@ -454,9 +451,24 @@ export function isInstalledPwa(): boolean {
   return false;
 }
 
+export function isInstalledPwa(): boolean {
+  if (isRunningStandalone()) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(PWA_INSTALLED_KEY) === 'true') return true;
+  } catch {}
+  return false;
+}
+
 export function markPwaInstalled(): void {
   try {
     localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+  } catch {}
+}
+
+export function clearPwaInstalled(): void {
+  try {
+    localStorage.removeItem(PWA_INSTALLED_KEY);
   } catch {}
 }
 
@@ -470,7 +482,7 @@ export function isPwaPromptSnoozed(): boolean {
   return false;
 }
 
-export function snoozePwaPrompt(days = 7): void {
+export function snoozePwaPrompt(days = 2): void {
   try {
     localStorage.setItem(PWA_SNOOZE_KEY, String(Date.now() + days * 24 * 60 * 60 * 1000));
   } catch {}
