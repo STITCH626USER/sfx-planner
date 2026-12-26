@@ -689,21 +689,6 @@ select:focus {
   transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.recherche-fireworks-canvas {
-  position: absolute;
-  top: -15px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 520px;
-  height: 140px;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.88;
-  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 95%);
-  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 95%);
-}
-
 .recherche-panel-container:focus-within .recherche-header,
 .recherche-panel-container.has-query .recherche-header {
   max-height: 0px;
@@ -8624,133 +8609,6 @@ nav.seg button[aria-selected="true"] {
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
-}
-
-@keyframes squadShake {
-
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  20% {
-    transform: translateX(-7px);
-  }
-
-  40% {
-    transform: translateX(7px);
-  }
-
-  60% {
-    transform: translateX(-5px);
-  }
-
-  80% {
-    transform: translateX(5px);
-  }
-}
-
-.squad-shake,
-.squad-pin-modal.is-shaking {
-  animation: squadShake 0.36s ease-in-out;
-}
-
-.export-overlay .export-modal.squad-pin-modal {
-  max-width: 340px !important;
-  width: 100%;
-  border-radius: 14px;
-}
-
-.squad-pin-slots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 2px 0 4px;
-}
-
-.squad-pin-slot {
-  width: 46px;
-  height: 50px;
-  border-radius: 10px;
-  border: 1.5px solid var(--line-strong);
-  background: var(--bg-0);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--amber);
-  transition: all 0.15s ease;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28);
-}
-
-:root[data-theme="light"] .squad-pin-slot {
-  background: #f1f5f9;
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.squad-pin-slot.is-filled {
-  border-color: var(--amber);
-  background: rgba(255, 176, 32, 0.1);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
-}
-
-.squad-pin-slot.is-unlocked {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.16);
-  color: #10b981;
-}
-
-.squad-pin-slot.is-error {
-  border-color: var(--rose);
-  background: rgba(244, 63, 94, 0.14);
-  color: var(--rose);
-}
-
-.squad-pin-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-}
-
-.squad-pin-key {
-  height: 48px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: var(--bg-2);
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-.squad-pin-key:hover {
-  border-color: var(--amber);
-  background: var(--bg-3);
-}
-
-.squad-pin-key:active {
-  transform: scale(0.95);
-  background: rgba(255, 176, 32, 0.18);
-  border-color: var(--amber);
-}
-
-.squad-pin-key.squad-pin-key-action {
-  font-family: var(--font-body);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--fg-muted);
-  background: var(--bg-soft);
 }
 
 /* ── Matrice Escouade Modal ───────────────────────────────────── */
@@ -16920,4 +16778,38 @@ nav.seg button[aria-selected="true"] {
   .squad-head-sub {
     white-space: normal;
   }
+}
+
+/* ==========================================================================
+   60FPS SCROLL FLUIDITY & LAZY CHUNK LOADER
+   ========================================================================== */
+.lazy-panel-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+}
+
+.modern-scene-card,
+.dlp-show-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+.modern-scene-card,
+.dlp-show-card,
+.row-main-btn,
+.compact-team-row,
+.dlp-hour-card,
+.search-wrap {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.compact-team-row,
+.row-main-btn,
+.modern-scene-card,
+.dlp-show-card,
+.dlp-hour-card {
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease, opacity 0.14s ease !important;
 }

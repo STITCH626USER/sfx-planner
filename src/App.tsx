@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { parsePdfFile } from './lib/parsePdf';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlanningRecord } from './lib/parsePdf';
-import { exportDayPdf, exportEmployeePdf, exportScenePdf, listScenes, exportGlobalRecapPdf, exportSquadPdf } from './lib/exportPdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
 import {
   showToast, useToasts, dismissToast, useMyProfile, setMyProfileGlobal, isSameEmployee,
@@ -11,10 +9,25 @@ import {
   isPwaPromptSnoozed, snoozePwaPrompt, dismissPwaPromptForever, detectInstallPlatform,
 } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
-import { EmployeeCalendarView } from './EmployeeCalendarView';
-import { SceneMapModal } from './SceneMapModal';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
 import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary, type HourlyWeather } from './lib/weather';
+
+const EmployeeCalendarView = lazy(() =>
+  import('./EmployeeCalendarView').then(m => ({ default: m.EmployeeCalendarView }))
+);
+const SceneMapModal = lazy(() =>
+  import('./SceneMapModal').then(m => ({ default: m.SceneMapModal }))
+);
+
+function listScenes(records: PlanningRecord[]): string[] {
+  const set = new Set<string>();
+  for (const r of records) {
+    if (r.scene) {
+      set.add(isTrainingScene(r.scene) ? 'Formations' : r.scene);
+    }
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+}
 
 
 type Tab = 'recherche' | 'daily' | 'shows';
@@ -112,11 +125,16 @@ function ConsoleClock({ onClick, isActive }: { onClick: () => void; isActive?: b
   });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      const d = new Date();
-      setTimeStr(d.toTimeString().split(' ')[0]);
-    }, 1000);
-    return () => clearInterval(timer);
+    const syncClock = () => {
+      if (document.hidden) return;
+      setTimeStr(new Date().toTimeString().split(' ')[0]);
+    };
+    const timer = setInterval(syncClock, 1000);
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
   }, []);
 
   const [h, m, s] = timeStr.split(':');
@@ -409,7 +427,7 @@ function matchShowToTodayScenes(
   return { primarySceneKey, records: combined };
 }
 
-function DlpShowsPanel({
+const DlpShowsPanel = memo(function DlpShowsPanel({
   records,
   onJumpToScene,
 }: {
@@ -1171,7 +1189,7 @@ function DlpShowsPanel({
       </div>
     </div>
   );
-}
+});
 
 
 
@@ -1939,6 +1957,7 @@ export default function App() {
       const newSrcs: SourceFile[] = [];
       const existingFiles = new Set(sources.map(s => s.name));
       let duplicateCount = 0;
+      const { parsePdfFile } = await import('./lib/parsePdf');
       for (const f of list) {
         if (existingFiles.has(f.name)) {
           duplicateCount++;
@@ -3038,7 +3057,7 @@ function NoAutofillSearchBox({
   );
 }
 
-function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; activeDate?: string }) {
+const RecherchePanel = memo(function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; activeDate?: string }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -3296,7 +3315,7 @@ function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; ac
       )}
     </div>
   );
-}
+});
 
 function searchHaystack(s: string): string {
   const pretty = prettyName(s);
@@ -3366,6 +3385,7 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
     if (exporting) return;
     setExporting(true);
     try {
+      const { exportEmployeePdf } = await import('./lib/exportPdf');
       await exportEmployeePdf(name, allRecords ?? records);
       showToast({ tone: 'success', message: `PDF généré pour ${prettyName(name)}` });
     } catch (e) {
@@ -3585,11 +3605,13 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
       </div>
 
       {viewMode === 'calendar' ? (
-        <EmployeeCalendarView
-          byWeek={byWeek}
-          allRecords={allRecords}
-          onOpenScene={canOpenScene ? (sc, d) => setOpenScene({ date: d, scene: sc }) : undefined}
-        />
+        <Suspense fallback={<div className="lazy-panel-loader"><div className="spinner" /></div>}>
+          <EmployeeCalendarView
+            byWeek={byWeek}
+            allRecords={allRecords}
+            onOpenScene={canOpenScene ? (sc, d) => setOpenScene({ date: d, scene: sc }) : undefined}
+          />
+        </Suspense>
       ) : (
         byWeek.map(([weekLabel, weekRecs]) => (
           <div className="week-block" key={weekLabel} data-testid={`week-${weekLabel}`}>
@@ -4544,7 +4566,7 @@ function DailyDateBar({
   );
 }
 
-function DailyPanel({
+const DailyPanel = memo(function DailyPanel({
   records,
   date,
   onDateChange: _onDateChange,
@@ -5586,17 +5608,19 @@ function DailyPanel({
         )}
 
         {showMap && (
-          <SceneMapModal
-            dateLabel={formatDateLong(date)}
-            byScene={byScene}
-            myTodayScenes={myTodayScenes}
-            isToday={date === getTodayIso()}
-            onClose={() => setShowMap(false)}
-            onSelectScene={(sceneKey) => {
-              setShowMap(false);
-              window.setTimeout(() => jumpToScene(sceneKey), 60);
-            }}
-          />
+          <Suspense fallback={<div className="export-overlay"><div className="spinner" /></div>}>
+            <SceneMapModal
+              dateLabel={formatDateLong(date)}
+              byScene={byScene}
+              myTodayScenes={myTodayScenes}
+              isToday={date === getTodayIso()}
+              onClose={() => setShowMap(false)}
+              onSelectScene={(sceneKey) => {
+                setShowMap(false);
+                window.setTimeout(() => jumpToScene(sceneKey), 60);
+              }}
+            />
+          </Suspense>
         )}
 
         {displayedByScene.length === 0 ? (
@@ -5815,7 +5839,7 @@ function DailyPanel({
       </div>
     </>
   );
-}
+});
 
 function DatePicker({
   dates,
@@ -6025,6 +6049,7 @@ function ExportDialog({ records, date, onClose }: { records: PlanningRecord[]; d
     setBusy(true);
     setExportProgress(null);
     try {
+      const { exportDayPdf, exportScenePdf, exportGlobalRecapPdf } = await import('./lib/exportPdf');
       const opts = { bw: bwMode };
       if (mode === 'day') {
         setExportProgress('Génération…');
@@ -6836,6 +6861,7 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   const particlesRef = useRef<FireworkParticle[]>([]);
   const rocketsRef = useRef<FireworkRocket[]>([]);
   const animationFrameId = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
   const startLoop = useCallback(() => {
@@ -6848,23 +6874,28 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
 
     const update = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = 'lighter';
+
       const rockets = rocketsRef.current;
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.x += r.vx;
         r.y += r.vy;
+        ctx.fillStyle = r.color;
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.size * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.size, 0, Math.PI * 2);
-        ctx.fillStyle = r.color;
-        ctx.shadowColor = r.color;
-        ctx.shadowBlur = 8;
         ctx.fill();
-        ctx.shadowBlur = 0;
         if (r.vy >= 0 || r.y <= r.ty) {
           spawnExplosion(r.x, r.y, r.color);
           rockets.splice(i, 1);
         }
       }
+
       const particles = particlesRef.current;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -6878,16 +6909,19 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
           particles.splice(i, 1);
           continue;
         }
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha * 0.25;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = p.alpha;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.alpha;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 4;
         ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.globalAlpha = 1.0;
       }
+
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
 
       if (rockets.length > 0 || particles.length > 0) {
         animationFrameId.current = requestAnimationFrame(update);
@@ -6902,7 +6936,7 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   }, []);
 
   const spawnExplosion = useCallback((x: number, y: number, color?: string) => {
-    const count = 40 + Math.floor(Math.random() * 30);
+    const count = 36 + Math.floor(Math.random() * 24);
     const baseColor = color || FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
@@ -6914,7 +6948,7 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
         vy: Math.sin(angle) * speed - 0.5,
         color: baseColor,
         alpha: 1,
-        decay: 0.012 + Math.random() * 0.015,
+        decay: 0.014 + Math.random() * 0.015,
         size: 1 + Math.random() * 2,
       });
     }
@@ -6945,14 +6979,29 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   }, [startLoop]);
 
   useEffect(() => {
-    if (triggerCount > 0) {
-      let count = 4 + Math.floor(Math.random() * 3);
-      const interval = setInterval(() => {
-        spawnRocket();
-        count--;
-        if (count <= 0) clearInterval(interval);
-      }, 150);
+    if (triggerCount <= 0) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    if (burstTimerRef.current !== null) {
+      window.clearInterval(burstTimerRef.current);
+      burstTimerRef.current = null;
     }
+    let count = 4 + Math.floor(Math.random() * 3);
+    burstTimerRef.current = window.setInterval(() => {
+      spawnRocket();
+      count--;
+      if (count <= 0 && burstTimerRef.current !== null) {
+        window.clearInterval(burstTimerRef.current);
+        burstTimerRef.current = null;
+      }
+    }, 150);
+
+    return () => {
+      if (burstTimerRef.current !== null) {
+        window.clearInterval(burstTimerRef.current);
+        burstTimerRef.current = null;
+      }
+    };
   }, [triggerCount, spawnRocket]);
 
   useEffect(() => {
@@ -6966,7 +7015,11 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
     window.addEventListener('resize', resize);
     return () => {
       window.removeEventListener('resize', resize);
-      if (animationFrameId.current) {
+      if (burstTimerRef.current !== null) {
+        window.clearInterval(burstTimerRef.current);
+        burstTimerRef.current = null;
+      }
+      if (animationFrameId.current !== null) {
         cancelAnimationFrame(animationFrameId.current);
         animationFrameId.current = null;
       }
@@ -7483,6 +7536,7 @@ function SquadMatrixModal({
               title="Exporter ce tableau en PDF"
               onClick={async () => {
                 try {
+                  const { exportSquadPdf } = await import('./lib/exportPdf');
                   const sub = visibleDates.length > 0
                     ? `${formatDateLong(visibleDates[0])} — ${formatDateLong(visibleDates[visibleDates.length - 1])}`
                     : 'Comparatif';
