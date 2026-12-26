@@ -94,21 +94,11 @@ export const SCENE_LOCATIONS: Record<string, SceneLocation> = {
     lat: 48.865493,
     lon: 2.779336,
   },
-  arendelle: {
-    id: 'arendelle',
-    name: 'World of Frozen (Arendelle)',
-    shortName: 'Arendelle',
-    address: 'World of Frozen, Disney Adventure World, 77700 Chessy, France',
-    park: 'daw',
-    parkLabel: 'Adventure World',
-    lat: 48.864460,
-    lon: 2.773527,
-  },
   marina: {
     id: 'marina',
-    name: 'La Marina (Adventure Bay)',
+    name: 'La Marina · Bâtiment Nokk',
     shortName: 'La Marina',
-    address: 'La Marina (Coulisses Adventure Bay), Disney Adventure World, 77700 Chessy, France',
+    address: 'Bâtiment Nokk — La Marina (Coulisses Adventure Bay), Disney Adventure World, 77700 Chessy, France',
     park: 'daw',
     parkLabel: 'Adventure World',
     lat: 48.864705,
@@ -204,12 +194,8 @@ export function getSceneLocation(sceneRaw: string): SceneLocation | null {
   if (
     lower.includes('arendelle') ||
     lower.includes('frozen') ||
-    lower.includes('reine des neiges')
-  ) {
-    return SCENE_LOCATIONS.arendelle;
-  }
-
-  if (
+    lower.includes('reine des neiges') ||
+    lower.includes('nokk') ||
     lower.includes('cascade') ||
     lower.includes('lakeshow') ||
     lower.includes('lake show') ||
