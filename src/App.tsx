@@ -297,6 +297,7 @@ function DlpShowsPanel() {
     : null;
 
   const displayedTemp = activeHour ? activeHour.temp : weather?.currentTemp ?? 0;
+  const displayedHumidity = activeHour ? activeHour.humidity : weather?.currentHumidity ?? 0;
   const displayedLabel = activeHour ? activeHour.weatherLabel : weather?.currentLabel ?? '';
   const displayedIcon = activeHour ? activeHour.weatherIcon : weather?.currentIcon ?? '';
   const displayedWind = activeHour ? activeHour.windSpeed : weather?.currentWind ?? 0;
@@ -410,6 +411,9 @@ function DlpShowsPanel() {
                   <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
                   {displayedDir.cardinal}
                 </span>
+                <span className="dlp-weather-top-humidity" title="Humidité relative">
+                  {displayedHumidity}% HR
+                </span>
                 {weatherCollapsed ? (
                   <>
                     <span aria-hidden="true">{displayedIcon}</span>
@@ -482,6 +486,9 @@ function DlpShowsPanel() {
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <span className="dlp-weather-temp-badge">{displayedTemp}°C</span>
                           <span className="dlp-weather-condition">{displayedLabel}</span>
+                          <span className="dlp-weather-humidity-pill" title="Taux d'humidité relative">
+                            Humidité {displayedHumidity}%
+                          </span>
                           {activeHour && activeHour.pop > 0 && (
                             <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
                           )}
@@ -566,7 +573,7 @@ function DlpShowsPanel() {
                             data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
                             aria-pressed={isSelected}
                             onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
-                            title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h (${hDir.fullLabel} ${hDir.deg}° → ${hDir.blowCardinal})`}
+                            title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Humidité ${hItem.humidity}% · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h (${hDir.fullLabel} ${hDir.deg}° → ${hDir.blowCardinal})`}
                           >
                             <span className="dlp-hour-time">{hItem.timeStr}</span>
                             {hItem.isCurrentHour && <span className="dlp-hour-now-badge">Actuel</span>}
@@ -574,6 +581,9 @@ function DlpShowsPanel() {
                               {hItem.weatherIcon}
                             </span>
                             <span className="dlp-hour-temp">{hItem.temp}°</span>
+                            <span className="dlp-hour-humidity" title="Humidité relative">
+                              {hItem.humidity}% HR
+                            </span>
                             {hItem.pop > 0 && (
                               <span className="dlp-hour-pop" title="Risque de pluie">
                                 💧{hItem.pop}%

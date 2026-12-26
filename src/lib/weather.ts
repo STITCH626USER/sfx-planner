@@ -12,6 +12,7 @@ export interface HourlyWeather {
   weatherLabel: string;
   weatherIcon: string;
   pop: number; // Probability of precipitation (0-100%)
+  humidity: number; // Relative humidity (0-100%)
   windSpeed: number; // km/h (constant)
   windGusts: number; // km/h (rafales)
   windDirection: number; // meteorological degrees 0-359 (coming FROM)
@@ -25,6 +26,7 @@ export interface DailyWeatherSummary {
   currentCode: number;
   currentLabel: string;
   currentIcon: string;
+  currentHumidity: number;
   currentWind: number;
   currentGusts: number;
   currentWindDir: number;
@@ -157,7 +159,7 @@ export function getWeatherInfo(code: number, hour = 12): { label: string; icon: 
   };
 }
 
-const CACHE_KEY = 'dlp_weather_cache_v3';
+const CACHE_KEY = 'dlp_weather_cache_v4';
 const CACHE_TTL = 15 * 60 * 1000; // 15 mins
 
 function toSlotMinutes(hour: number, minute: number): number {
@@ -181,6 +183,7 @@ function getFallbackWeather(): DailyWeatherSummary {
       const tempOffset = Math.sin(((h + m / 60 - 8) / 15.5) * Math.PI) * 7;
       const temp = Math.round(baseTemp + tempOffset);
       const pop = h >= 14 && h <= 17 ? 20 : 5;
+      const humidity = Math.round(72 - Math.sin(((h + m / 60 - 8) / 15.5) * Math.PI) * 18);
       const weatherCode = pop > 15 ? 2 : 1;
       const info = getWeatherInfo(weatherCode, h);
       const windSpeed = 12 + ((h + (m === 30 ? 1 : 0)) % 5);
@@ -198,6 +201,7 @@ function getFallbackWeather(): DailyWeatherSummary {
         weatherLabel: info.label,
         weatherIcon: info.icon,
         pop,
+        humidity,
         windSpeed,
         windGusts,
         windDirection: dirInfo.deg,
@@ -219,6 +223,7 @@ function getFallbackWeather(): DailyWeatherSummary {
     currentCode: 1,
     currentLabel: currentInfo.label,
     currentIcon: currentInfo.icon,
+    currentHumidity: 68,
     currentWind: 14,
     currentGusts: 26,
     currentWindDir: curDir.deg,
@@ -271,7 +276,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
 
   // 2. Fetch live data from Open-Meteo (15-min precision aggregated to 30-min slots + hourly POP fallback)
   try {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&minutely_15=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis&forecast_days=1';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&minutely_15=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis&forecast_days=1';
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -284,6 +289,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
     const temperatures: number[] = data.hourly.temperature_2m;
     const weatherCodes: number[] = data.hourly.weather_code;
     const pops: number[] = data.hourly.precipitation_probability || [];
+    const hums: number[] = data.hourly.relative_humidity_2m || [];
     const winds: number[] = data.hourly.wind_speed_10m || [];
     const gustsArr: number[] = data.hourly.wind_gusts_10m || [];
     const dirsArr: number[] = data.hourly.wind_direction_10m || [];
@@ -299,6 +305,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
     if (m15 && Array.isArray(m15.time) && m15.time.length > 0) {
       const mTimes: string[] = m15.time;
       const mTemps: number[] = m15.temperature_2m || [];
+      const mHum: number[] = m15.relative_humidity_2m || [];
       const mCodes: number[] = m15.weather_code || [];
       const mWinds: number[] = m15.wind_speed_10m || [];
       const mGusts: number[] = m15.wind_gusts_10m || [];
@@ -333,6 +340,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
           weatherLabel: info.label,
           weatherIcon: info.icon,
           pop: popByHour.get(hourPart) ?? 0,
+          humidity: Math.round(mHum[i] ?? 0),
           windSpeed: wSpeed,
           windGusts: Math.max(wGust, wSpeed),
           windDirection: wDirInfo.deg,
@@ -361,6 +369,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
             weatherLabel: info.label,
             weatherIcon: info.icon,
             pop: pops[i] ?? 0,
+            humidity: Math.round(hums[i] ?? 0),
             windSpeed: wSpeed,
             windGusts: Math.max(wGust, wSpeed),
             windDirection: wDirInfo.deg,
@@ -375,6 +384,9 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
     const currentHourItem = hourly.find(h => h.isCurrentHour);
     const currentTemp = data.current ? Math.round(data.current.temperature_2m) : (currentHourItem?.temp ?? 18);
     const currentCode = data.current ? data.current.weather_code : (currentHourItem?.weatherCode ?? 1);
+    const currentHumidity = data.current && data.current.relative_humidity_2m != null
+      ? Math.round(data.current.relative_humidity_2m)
+      : (currentHourItem?.humidity ?? 0);
     const currentWind = data.current ? Math.round(data.current.wind_speed_10m) : (currentHourItem?.windSpeed ?? 10);
     const currentGustsRaw = data.current && data.current.wind_gusts_10m != null
       ? Math.round(data.current.wind_gusts_10m)
@@ -394,6 +406,7 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
       currentCode,
       currentLabel: currentInfo.label,
       currentIcon: currentInfo.icon,
+      currentHumidity,
       currentWind,
       currentGusts,
       currentWindDir: currentDirInfo.deg,
