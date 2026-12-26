@@ -180,7 +180,7 @@ function WindGustSparkline({
   if (!slots || slots.length < 2) return null;
 
   const maxGust = Math.max(...slots.map(s => Math.max(s.windSpeed, s.windGusts)), 0);
-  const maxY = Math.max(62, Math.ceil(maxGust / 10) * 10 + 4);
+  const maxY = Math.max(66, Math.ceil(maxGust / 10) * 10 + 6);
   const n = slots.length;
   const vbW = 600;
   const vbH = 68;
@@ -191,9 +191,7 @@ function WindGustSparkline({
   const windPts = slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windSpeed).toFixed(1)}`).join(' ');
   const areaPath = `M 0,${vbH} L ${slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windGusts).toFixed(1)}`).join(' L ')} L ${vbW},${vbH} Z`;
 
-  const y50 = yAt(50);
   const y54 = yAt(54);
-  const pct50 = (1 - 50 / maxY) * 100;
   const pct54 = (1 - 54 / maxY) * 100;
 
   const strokeColor = maxGust > 54 ? '#f87171' : maxGust >= 45 ? '#fbbf24' : '#38bdf8';
@@ -207,8 +205,7 @@ function WindGustSparkline({
       <div className="dlp-sparkline-head">
         <span className="dlp-sparkline-title">Tendance rafales (30 min)</span>
         <div className="dlp-sparkline-legend">
-          <span className="dlp-sparkline-leg is-50">— 50 km/h</span>
-          <span className="dlp-sparkline-leg is-54">— 54 km/h</span>
+          <span className="dlp-sparkline-leg is-54">— Limite 54 km/h</span>
         </div>
       </div>
 
@@ -221,8 +218,7 @@ function WindGustSparkline({
             </linearGradient>
           </defs>
 
-          <line x1="0" y1={y50} x2={vbW} y2={y50} stroke="#f59e0b" strokeOpacity="0.72" strokeWidth="1" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
-          <line x1="0" y1={y54} x2={vbW} y2={y54} stroke="#ef4444" strokeOpacity="0.82" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1={y54} x2={vbW} y2={y54} stroke="#ef4444" strokeOpacity="0.85" strokeWidth="1.2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
 
           {curIdx >= 0 && (
             <line x1={xAt(curIdx)} y1="0" x2={xAt(curIdx)} y2={vbH} stroke="#fbbf24" strokeOpacity="0.5" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
@@ -236,7 +232,6 @@ function WindGustSparkline({
           <polyline points={gustPts} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
 
-        <span className="dlp-sparkline-threshold-tag is-50" style={{ top: `${pct50}%` }}>50</span>
         <span className="dlp-sparkline-threshold-tag is-54" style={{ top: `${pct54}%` }}>54</span>
 
         {curIdx >= 0 && (

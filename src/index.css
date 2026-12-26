@@ -15006,16 +15006,8 @@ nav.seg button[aria-selected="true"] {
   font-weight: 700;
 }
 
-.dlp-sparkline-leg.is-50 {
-  color: #fbbf24;
-}
-
 .dlp-sparkline-leg.is-54 {
   color: #f87171;
-}
-
-:root[data-theme="light"] .dlp-sparkline-leg.is-50 {
-  color: #d97706;
 }
 
 :root[data-theme="light"] .dlp-sparkline-leg.is-54 {
@@ -15049,20 +15041,12 @@ nav.seg button[aria-selected="true"] {
   background: rgba(11, 17, 32, 0.85);
 }
 
-.dlp-sparkline-threshold-tag.is-50 {
-  color: #fbbf24;
-}
-
 .dlp-sparkline-threshold-tag.is-54 {
   color: #f87171;
 }
 
 :root[data-theme="light"] .dlp-sparkline-threshold-tag {
   background: rgba(255, 255, 255, 0.92);
-}
-
-:root[data-theme="light"] .dlp-sparkline-threshold-tag.is-50 {
-  color: #d97706;
 }
 
 :root[data-theme="light"] .dlp-sparkline-threshold-tag.is-54 {
