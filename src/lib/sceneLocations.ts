@@ -118,7 +118,7 @@ export const SCENE_LOCATIONS: Record<string, SceneLocation> = {
 
 export function getSceneLocation(sceneRaw: string): SceneLocation | null {
   if (!sceneRaw) return null;
-  if (isTrainingScene(sceneRaw)) return null;
+  if (isTrainingScene(sceneRaw)) return SCENE_LOCATIONS['minnie-mouse'];
 
   const clean = cleanSceneName(sceneRaw).trim();
   const lower = clean.toLowerCase();
