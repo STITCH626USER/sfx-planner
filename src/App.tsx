@@ -192,7 +192,6 @@ function WindGustSparkline({
   const areaPath = `M 0,${vbH} L ${slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windGusts).toFixed(1)}`).join(' L ')} L ${vbW},${vbH} Z`;
 
   const y54 = yAt(54);
-  const pct54 = (1 - 54 / maxY) * 100;
 
   const strokeColor = maxGust > 54 ? '#f87171' : maxGust >= 45 ? '#fbbf24' : '#38bdf8';
   const curIdx = slots.findIndex(s => s.isCurrentHour);
@@ -205,7 +204,12 @@ function WindGustSparkline({
       <div className="dlp-sparkline-head">
         <span className="dlp-sparkline-title">Tendance rafales (30 min)</span>
         <div className="dlp-sparkline-legend">
-          <span className="dlp-sparkline-leg is-54">— 54 km/h</span>
+          <span className="dlp-sparkline-leg is-54" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true">
+              <line x1="0" y1="2" x2="16" y2="2" stroke="currentColor" strokeWidth="1.6" strokeDasharray="4 3" />
+            </svg>
+            <span>54 km/h</span>
+          </span>
         </div>
       </div>
 
@@ -228,11 +232,9 @@ function WindGustSparkline({
           )}
 
           <path d={areaPath} fill="url(#sfxGustGrad)" />
-          <polyline points={windPts} fill="none" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <polyline points={windPts} fill="none" stroke="currentColor" strokeOpacity="0.24" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
           <polyline points={gustPts} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
-
-        <span className="dlp-sparkline-threshold-tag is-54" style={{ top: `${pct54}%` }}>54</span>
 
         {curIdx >= 0 && (
           <span
@@ -634,7 +636,7 @@ function DlpShowsPanel({
             </div>
             <div style={{ minWidth: 0 }}>
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--fg)', letterSpacing: '-0.02em' }}>
-                Show &amp; Météo
+                Shows &amp; Météo
               </h2>
               <div style={{ fontSize: 12, color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 3, flexWrap: 'wrap' }}>
                 <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
@@ -1248,7 +1250,7 @@ function ReadabilityPanel({
 
   const densities: Array<{ id: UiDensity; label: string }> = [
     { id: 'compact', label: 'Compact' },
-    { id: 'normal', label: 'Normal' },
+    { id: 'normal', label: 'Moyen' },
     { id: 'relaxed', label: 'Aéré' },
   ];
 
@@ -1261,12 +1263,12 @@ function ReadabilityPanel({
     {
       id: 'compact',
       label: 'Compact',
-      prefs: { scale: 0.9, density: 'compact', highContrast: false, largeTimes: false },
+      prefs: { scale: 1, density: 'compact', highContrast: false, largeTimes: false },
     },
     {
-      id: 'standard',
-      label: 'Standard',
-      prefs: { scale: 1, density: 'normal', highContrast: false, largeTimes: false },
+      id: 'medium',
+      label: 'Moyen',
+      prefs: { scale: 1.05, density: 'normal', highContrast: false, largeTimes: false },
     },
     {
       id: 'large',
@@ -2628,8 +2630,8 @@ export default function App() {
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
-              <span className="tab-label-full">Show &amp; Météo</span>
-              <span className="tab-label-short">Show &amp; Météo</span>
+              <span className="tab-label-full">Shows &amp; Météo</span>
+              <span className="tab-label-short">Shows &amp; Météo</span>
             </button>
           </nav>
         </div>

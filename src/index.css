@@ -12484,12 +12484,12 @@ nav.seg button[aria-selected="true"] {
   height: clamp(16px, calc(17px * var(--ui-scale, 1.1)), 23px);
 }
 
-:root[data-density="compact"] .modern-date-row {
-  gap: 4px !important;
+:root[data-density="normal"] .modern-date-row {
+  gap: 7px !important;
 }
 
 :root[data-density="relaxed"] .modern-date-row {
-  gap: 8px !important;
+  gap: 10px !important;
 }
 
 .modern-daily-date {
@@ -12613,13 +12613,13 @@ nav.seg button[aria-selected="true"] {
   }
 }
 
-:root[data-density="compact"] .cal-day-cell {
-  min-height: 68px !important;
-  padding: 5px 5px !important;
+:root[data-density="normal"] .cal-day-cell {
+  min-height: 92px !important;
+  padding: 8px 7px !important;
 }
 
 :root[data-density="relaxed"] .cal-day-cell {
-  min-height: 108px !important;
+  min-height: 112px !important;
   padding: 10px 9px !important;
 }
 
@@ -12810,45 +12810,45 @@ nav.seg button[aria-selected="true"] {
   border-color: rgba(245, 158, 11, 0.45) !important;
 }
 
-/* Density Presets */
-:root[data-density="compact"] .compact-team-row {
-  padding: 5px 12px !important;
+/* Density Presets (Compact = initial default baseline; Moyen = normal; Aéré = relaxed) */
+:root[data-density="normal"] .compact-team-row {
+  padding: 10px 15px !important;
 }
 
-:root[data-density="compact"] .modern-scene-head {
-  padding: 8px 50px !important;
+:root[data-density="normal"] .modern-scene-head {
+  padding: 13px 56px !important;
 }
 
-:root[data-density="compact"] .daily-groups {
-  gap: 10px !important;
+:root[data-density="normal"] .daily-groups {
+  gap: 16px !important;
 }
 
-:root[data-density="compact"] .row-main-btn {
-  padding: 8px 8px 8px 14px !important;
+:root[data-density="normal"] .row-main-btn {
+  padding: 14px 11px 14px 17px !important;
 }
 
-:root[data-density="compact"] .dlp-show-card {
-  padding: 10px 13px !important;
+:root[data-density="normal"] .dlp-show-card {
+  padding: 14px 17px !important;
 }
 
 :root[data-density="relaxed"] .compact-team-row {
-  padding: 13px 16px !important;
+  padding: 14px 17px !important;
 }
 
 :root[data-density="relaxed"] .modern-scene-head {
-  padding: 16px 60px !important;
+  padding: 17px 62px !important;
 }
 
 :root[data-density="relaxed"] .daily-groups {
-  gap: 20px !important;
+  gap: 22px !important;
 }
 
 :root[data-density="relaxed"] .row-main-btn {
-  padding: 17px 12px 17px 18px !important;
+  padding: 18px 13px 18px 19px !important;
 }
 
 :root[data-density="relaxed"] .dlp-show-card {
-  padding: 18px 20px !important;
+  padding: 18px 21px !important;
 }
 
 /* High Contrast Mode (Dark) */
@@ -13781,12 +13781,12 @@ nav.seg button[aria-selected="true"] {
   gap: 3px !important;
 }
 
-:root[data-density="compact"] .tc-tracks-stack {
-  gap: 2px !important;
+:root[data-density="normal"] .tc-tracks-stack {
+  gap: 5px !important;
 }
 
 :root[data-density="relaxed"] .tc-tracks-stack {
-  gap: 4px !important;
+  gap: 8px !important;
 }
 
 .tc-track-row,
