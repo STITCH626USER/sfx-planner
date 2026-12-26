@@ -1630,6 +1630,7 @@ export default function App() {
           'sfx_compare_squad_v1',
           'sfx_indiv_view',
           'sfx_timeline_collapsed',
+          'sfx_timeline_view',
           'sfx_dlp_weather_collapsed',
           'sfx_pwa_snooze_until',
           'sfx_pwa_dismissed',
@@ -3214,7 +3215,8 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
               }}
             >
               <span aria-hidden="true">{isPinnedProfile ? '★' : '☆'}</span>
-              <span>{isPinnedProfile ? 'Mon profil' : 'Épingler'}</span>
+              <span className="hero-btn-label-full">{isPinnedProfile ? 'Mon profil' : 'Épingler'}</span>
+              <span className="hero-btn-label-short">{isPinnedProfile ? 'Profil' : 'Épingler'}</span>
             </button>
             <button
               type="button"
@@ -3226,7 +3228,8 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
               onClick={handleExportIcs}
             >
               <IconCalendar />
-              <span>Agenda .ics</span>
+              <span className="hero-btn-label-full">Agenda .ics</span>
+              <span className="hero-btn-label-short">.ics</span>
             </button>
             <button
               type="button"
@@ -3238,7 +3241,8 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
               onClick={handleExportIndiv}
             >
               <IconDownload />
-              <span>{exporting ? 'Génération…' : 'Export PDF'}</span>
+              <span className="hero-btn-label-full">{exporting ? 'Génération…' : 'Export PDF'}</span>
+              <span className="hero-btn-label-short">{exporting ? 'PDF…' : 'PDF'}</span>
             </button>
           </div>
         </div>
@@ -4174,6 +4178,9 @@ function DailyPanel({
   const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem('sfx_timeline_collapsed') === 'true'; } catch { return false; }
   });
+  const [timelineView, setTimelineView] = useState<'compact' | 'gantt'>(() => {
+    try { return localStorage.getItem('sfx_timeline_view') === 'gantt' ? 'gantt' : 'compact'; } catch { return 'compact'; }
+  });
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(() => new Set());
   const [highlightedScene, setHighlightedScene] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
@@ -4241,6 +4248,23 @@ function DailyPanel({
       try { localStorage.setItem('sfx_timeline_collapsed', String(next)); } catch { }
       return next;
     });
+  };
+
+  const setAndPersistTimelineView = (view: 'compact' | 'gantt') => {
+    setTimelineView(view);
+    try { localStorage.setItem('sfx_timeline_view', view); } catch { }
+  };
+
+  const jumpToScene = (scene: string) => {
+    if (collapsedScenes.has(scene)) {
+      toggleSceneCollapse(scene);
+    }
+    setHighlightedScene(scene);
+    window.setTimeout(() => {
+      setHighlightedScene(cur => (cur === scene ? null : cur));
+    }, 1500);
+    const el = document.querySelector(`[data-testid="scene-group-${scene}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const toggleSceneCollapse = (sceneKey: string) => {
@@ -4602,6 +4626,44 @@ function DailyPanel({
     const nowDate = new Date(nowMs);
     const nowLabel = `${nowDate.getHours().toString().padStart(2, '0')}:${nowDate.getMinutes().toString().padStart(2, '0')}`;
 
+    // Greedy interval bin-packing for compact Gantt lanes
+    const laneGap = Math.max(45, totalSpan * 0.045);
+    const lanes: SceneSpan[][] = [];
+    for (const sp of spans) {
+      let placed = false;
+      for (const lane of lanes) {
+        const last = lane[lane.length - 1];
+        if (last.maxE + laneGap <= sp.minS) {
+          lane.push(sp);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        lanes.push([sp]);
+      }
+    }
+
+    // Normalized technician density bins across the full day span
+    const binCount = 24;
+    const rawBins = new Array<number>(binCount).fill(0);
+    for (const [, recs] of byScene) {
+      for (const r of recs) {
+        const tStr = (r as PlanningRecord & { shiftTime?: string }).shiftTime || r.time;
+        const rng = parseRange(tStr);
+        if (!rng) continue;
+        const s = rng.start;
+        let e = rng.end;
+        if (e <= s) e += 24 * 60;
+        for (let i = 0; i < binCount; i++) {
+          const mid = minStart + ((i + 0.5) / binCount) * totalSpan;
+          if (s <= mid && e >= mid) rawBins[i] += 1;
+        }
+      }
+    }
+    const maxBin = Math.max(1, ...rawBins);
+    const densityBins = rawBins.map(v => v / maxBin);
+
     return {
       minStart,
       maxEnd,
@@ -4609,6 +4671,8 @@ function DailyPanel({
       minLabel: fmtMin(minStart),
       maxLabel: fmtMin(maxEnd),
       spans,
+      lanes,
+      densityBins,
       ticks,
       showPlayhead,
       effNow,
@@ -4795,6 +4859,26 @@ function DailyPanel({
                   <span className="tc-ruler-count">· {timelineData.spans.length} scènes</span>
                 </div>
                 <div className="tc-ruler-actions">
+                  {!timelineCollapsed && (
+                    <div className="tc-view-switch" role="group" aria-label="Mode d'affichage de l'amplitude">
+                      <button
+                        type="button"
+                        className={timelineView === 'compact' ? 'active' : ''}
+                        aria-pressed={timelineView === 'compact'}
+                        onClick={() => setAndPersistTimelineView('compact')}
+                      >
+                        Grille
+                      </button>
+                      <button
+                        type="button"
+                        className={timelineView === 'gantt' ? 'active' : ''}
+                        aria-pressed={timelineView === 'gantt'}
+                        onClick={() => setAndPersistTimelineView('gantt')}
+                      >
+                        Frise
+                      </button>
+                    </div>
+                  )}
                   {displayedByScene.length >= 2 && (
                     <button
                       type="button"
@@ -4852,81 +4936,151 @@ function DailyPanel({
                     </span>
                   </div>
 
-                  {/* Zone des pistes et du métrage pleine largeur */}
-                  <div className="timecode-tracks-box">
-                    {/* Lignes de repère verticales */}
-                    {timelineData.ticks.filter((t) => t.showGrid).map((t, idx) => (
-                      <div
-                        key={`grid-${t.label}-${idx}`}
-                        className="tc-grid-line"
-                        style={{ left: `${t.pct}%` }}
-                        aria-hidden="true"
-                      />
-                    ))}
+                  {timelineView === 'compact' ? (
+                    <>
+                      {/* Micro-barre de densité des effectifs sur la journée */}
+                      <div className="tc-density-strip" aria-hidden="true">
+                        {timelineData.densityBins.map((val, i) => (
+                          <span
+                            key={i}
+                            className="tc-density-bin"
+                            style={{
+                              opacity: val > 0 ? 0.22 + val * 0.78 : 0.08,
+                              transform: `scaleY(${val > 0 ? 0.28 + val * 0.72 : 0.14})`,
+                            }}
+                          />
+                        ))}
+                        {timelineData.showPlayhead && (
+                          <span
+                            className="tc-density-playhead"
+                            style={{ left: `${timelineData.playheadPct}%` }}
+                          />
+                        )}
+                      </div>
 
-                    {/* Bulles colorées par scène avec le nom intégré dedans */}
-                    <div className="tc-tracks-stack">
-                      {timelineData.spans.map((sp) => (
-                        <div
-                          key={sp.scene}
-                          className="tc-track-row"
-                          onClick={() => {
-                            if (collapsedScenes.has(sp.scene)) {
-                              toggleSceneCollapse(sp.scene);
-                            }
-                            setHighlightedScene(sp.scene);
-                            window.setTimeout(() => {
-                              setHighlightedScene(cur => (cur === sp.scene ? null : cur));
-                            }, 1500);
-                            const el = document.querySelector(`[data-testid="scene-group-${sp.scene}"]`);
-                            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                          }}
-                          title={`${sp.displayName} : ${sp.startLabel} → ${sp.endLabel} (${sp.techCount})`}
-                        >
-                          {sp.segments.map((seg, idx) => {
-                            const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
-                            const widthPct = Math.max(4, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
-                            const isActiveNow =
-                              timelineData.showPlayhead &&
-                              timelineData.effNow >= seg.start &&
-                              timelineData.effNow <= seg.end;
-                            const isMyScene = idx === 0 && myTodayScenes.has(sp.scene);
-                            return (
-                              <div
-                                key={idx}
-                                className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''} ${myTodayScenes.has(sp.scene) ? 'is-my-scene' : ''}`}
-                                style={{
-                                  left: `${leftPct}%`,
-                                  width: `${widthPct}%`,
-                                  '--tc-color': sp.accent,
-                                } as React.CSSProperties}
-                              >
-                                <span className="tc-segment-label">
-                                  {isMyScene && <span className="tc-segment-star" title="Votre scène aujourd'hui">★</span>}
+                      {/* Grille compacte de pastilles scènes (2 col. mobile, 3-4 col. desktop) */}
+                      <div className="tc-compact-grid">
+                        {timelineData.spans.map((sp) => {
+                          const isMyScene = myTodayScenes.has(sp.scene);
+                          const isActiveNow =
+                            timelineData.showPlayhead &&
+                            sp.segments.some(seg => timelineData.effNow >= seg.start && timelineData.effNow <= seg.end);
+                          return (
+                            <button
+                              key={sp.scene}
+                              type="button"
+                              className={`tc-compact-chip ${isActiveNow ? 'is-active-now' : ''} ${isMyScene ? 'is-my-scene' : ''}`}
+                              style={{ '--tc-color': sp.accent } as React.CSSProperties}
+                              onClick={() => jumpToScene(sp.scene)}
+                              title={`${sp.displayName} : ${sp.startLabel} → ${sp.endLabel} (${sp.techCount})`}
+                            >
+                              <div className="tc-chip-top">
+                                <span className="tc-chip-name">
+                                  {isMyScene && <span className="tc-segment-star" aria-hidden="true">★</span>}
                                   {sp.displayName}
                                 </span>
-                                {idx === 0 && widthPct >= 20 && (
-                                  <span className="tc-segment-count">{sp.techCount}</span>
+                                <span className="tc-chip-count">{sp.techCount}</span>
+                              </div>
+                              <div className="tc-chip-time">
+                                {sp.startLabel}–{sp.endLabel}
+                              </div>
+                              <div className="tc-chip-bar-track" aria-hidden="true">
+                                {sp.segments.map((seg, idx) => {
+                                  const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
+                                  const widthPct = Math.max(6, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
+                                  return (
+                                    <span
+                                      key={idx}
+                                      className="tc-chip-bar-fill"
+                                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                                    />
+                                  );
+                                })}
+                                {timelineData.showPlayhead && (
+                                  <span
+                                    className="tc-chip-bar-now"
+                                    style={{ left: `${timelineData.playheadPct}%` }}
+                                  />
                                 )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Aiguille Live / Playhead (uniquement sur la journée et la plage horaire actives) */}
-                    {timelineData.showPlayhead && (
-                      <div
-                        className="tc-playhead is-live"
-                        style={{ left: `${timelineData.playheadPct}%` }}
-                        title={`Heure actuelle : ${timelineData.nowLabel}`}
-                      >
-                        <div className="tc-playhead-head" />
-                        <div className="tc-playhead-line" />
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
-                  </div>
+                    </>
+                  ) : (
+                    /* Zone des pistes Gantt compactées (plusieurs scènes par ligne si non-chevauchantes) */
+                    <div className="timecode-tracks-box">
+                      {/* Lignes de repère verticales */}
+                      {timelineData.ticks.filter((t) => t.showGrid).map((t, idx) => (
+                        <div
+                          key={`grid-${t.label}-${idx}`}
+                          className="tc-grid-line"
+                          style={{ left: `${t.pct}%` }}
+                          aria-hidden="true"
+                        />
+                      ))}
+
+                      <div className="tc-tracks-stack">
+                        {timelineData.lanes.map((lane, laneIdx) => (
+                          <div key={laneIdx} className="tc-track-row">
+                            {lane.map((sp) => (
+                              sp.segments.map((seg, idx) => {
+                                const leftPct = ((seg.start - timelineData.minStart) / timelineData.totalSpan) * 100;
+                                const widthPct = Math.max(4, ((seg.end - seg.start) / timelineData.totalSpan) * 100);
+                                const isActiveNow =
+                                  timelineData.showPlayhead &&
+                                  timelineData.effNow >= seg.start &&
+                                  timelineData.effNow <= seg.end;
+                                const isMyScene = idx === 0 && myTodayScenes.has(sp.scene);
+                                return (
+                                  <div
+                                    key={`${sp.scene}-${idx}`}
+                                    role="button"
+                                    tabIndex={0}
+                                    className={`tc-track-segment ${isActiveNow ? 'is-active-now' : ''} ${myTodayScenes.has(sp.scene) ? 'is-my-scene' : ''}`}
+                                    style={{
+                                      left: `${leftPct}%`,
+                                      width: `${widthPct}%`,
+                                      '--tc-color': sp.accent,
+                                    } as React.CSSProperties}
+                                    onClick={() => jumpToScene(sp.scene)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        jumpToScene(sp.scene);
+                                      }
+                                    }}
+                                    title={`${sp.displayName} : ${sp.startLabel} → ${sp.endLabel} (${sp.techCount})`}
+                                  >
+                                    <span className="tc-segment-label">
+                                      {isMyScene && <span className="tc-segment-star" title="Votre scène aujourd'hui">★</span>}
+                                      {sp.displayName}
+                                    </span>
+                                    {idx === 0 && widthPct >= 18 && (
+                                      <span className="tc-segment-count">{sp.techCount}</span>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Aiguille Live / Playhead (uniquement sur la journée et la plage horaire actives) */}
+                      {timelineData.showPlayhead && (
+                        <div
+                          className="tc-playhead is-live"
+                          style={{ left: `${timelineData.playheadPct}%` }}
+                          title={`Heure actuelle : ${timelineData.nowLabel}`}
+                        >
+                          <div className="tc-playhead-head" />
+                          <div className="tc-playhead-line" />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
