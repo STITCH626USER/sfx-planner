@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { PlanningRecord } from './lib/parsePdf';
@@ -79,6 +79,7 @@ export function SceneMapModal({
     }
   });
   const [docTheme, setDocTheme] = useState<'dark' | 'light'>(() => readDocTheme());
+  const [zoomLevel, setZoomLevel] = useState<number>(15.5);
   const [weather, setWeather] = useState<DailyWeatherSummary | null>(null);
 
   const { clusters, unmappedScenes } = useMemo(() => {
@@ -212,7 +213,11 @@ export function SceneMapModal({
 
     const map = L.map(el, {
       center: [48.8685, 2.7755],
-      zoom: 15,
+      zoom: 15.5,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      minZoom: 13,
+      maxZoom: 19,
       zoomControl: true,
       attributionControl: true,
     });
@@ -221,12 +226,22 @@ export function SceneMapModal({
     markersGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
-    const resizeTimer = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 120);
+    const handleZoomEnd = () => {
+      setZoomLevel(map.getZoom());
+    };
+    map.on('zoomend', handleZoomEnd);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        map.invalidateSize({ animate: false });
+      });
+      ro.observe(el);
+    }
 
     return () => {
-      window.clearTimeout(resizeTimer);
+      map.off('zoomend', handleZoomEnd);
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       tileGroupRef.current = null;
@@ -234,7 +249,7 @@ export function SceneMapModal({
     };
   }, []);
 
-  // Swap tile layer when layerMode or docTheme changes
+  // Swap tile layer when layerMode changes (dark/light plan styling handled via CSS filter)
   useEffect(() => {
     const group = tileGroupRef.current;
     if (!group) return;
@@ -245,25 +260,13 @@ export function SceneMapModal({
         maxZoom: 19,
         attribution: 'Imagery © Esri',
       }).addTo(group);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '© CARTO',
-      }).addTo(group);
-    } else if (docTheme === 'light') {
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '© OpenStreetMap · © CARTO',
-      }).addTo(group);
     } else {
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '© OpenStreetMap · © CARTO',
+        attribution: '© OpenStreetMap',
       }).addTo(group);
     }
-  }, [layerMode, docTheme]);
+  }, [layerMode]);
 
   // Render themed markers
   useEffect(() => {
@@ -293,35 +296,62 @@ export function SceneMapModal({
             <span class="sfx-map-pin-label">${c.hasMyScene ? '★ ' : ''}${escapeHtml(c.location.shortName)}</span>
           </div>
         `,
-        iconSize: [96, 54],
-        iconAnchor: [48, 22],
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
 
-      const marker = L.marker([c.location.lat, c.location.lon], { icon });
+      const marker = L.marker([c.location.lat, c.location.lon], {
+        icon,
+        zIndexOffset: isSel ? 1000 : c.hasMyScene ? 500 : 100,
+        riseOnHover: true,
+        title: c.location.name,
+      });
       marker.on('click', () => {
-        setSelectedId(c.location.id);
+        const map = mapRef.current;
+        if (isSel && map && map.getZoom() < 17) {
+          map.flyTo([c.location.lat, c.location.lon], 17.25, { duration: 0.45 });
+        } else {
+          setSelectedId(c.location.id);
+        }
       });
       marker.addTo(group);
     }
   }, [filteredClusters, selectedCluster]);
 
-  // Fit map bounds on open / park filter change
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || filteredClusters.length === 0) return;
+  const fitCurrentBounds = useCallback(
+    (animate = true) => {
+      const map = mapRef.current;
+      if (!map || filteredClusters.length === 0) return;
 
-    const timer = window.setTimeout(() => {
+      map.invalidateSize({ animate: false });
       if (filteredClusters.length === 1) {
         const only = filteredClusters[0].location;
-        map.setView([only.lat, only.lon], 17, { animate: true });
+        map.setView([only.lat, only.lon], 17.5, { animate });
       } else {
         const bounds = L.latLngBounds(filteredClusters.map(c => [c.location.lat, c.location.lon] as [number, number]));
-        map.fitBounds(bounds, { padding: [46, 46], maxZoom: 17, animate: true });
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17.5, animate });
       }
-    }, 60);
+      setZoomLevel(map.getZoom());
+    },
+    [filteredClusters]
+  );
 
-    return () => window.clearTimeout(timer);
-  }, [parkFilter, filteredClusters.length]);
+  // Fit map bounds on open / park filter change (after initial layout and modal animation)
+  useEffect(() => {
+    if (filteredClusters.length === 0) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      fitCurrentBounds(false);
+    });
+    const timer = window.setTimeout(() => {
+      fitCurrentBounds(false);
+    }, 220);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+    };
+  }, [parkFilter, filteredClusters, fitCurrentBounds]);
 
   const windDir = weather ? formatWindDirection(weather.currentWindDir) : null;
   const windSev = weather ? getWindSeverity(weather.currentWind, weather.currentGusts) : 'calm';
@@ -333,7 +363,10 @@ export function SceneMapModal({
         <div className="export-head scene-map-head">
           <div style={{ minWidth: 0 }}>
             <div className="export-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span aria-hidden="true">📍</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
               <span>Carte des scènes</span>
             </div>
             <div className="scene-map-subtitle">{dateLabel}</div>
@@ -361,7 +394,13 @@ export function SceneMapModal({
                   type="button"
                   className={parkFilter === f.id ? 'active' : ''}
                   aria-pressed={parkFilter === f.id}
-                  onClick={() => setParkFilter(f.id)}
+                  onClick={() => {
+                    if (parkFilter === f.id) {
+                      fitCurrentBounds(true);
+                    } else {
+                      setParkFilter(f.id);
+                    }
+                  }}
                 >
                   {f.label}
                 </button>
@@ -389,8 +428,29 @@ export function SceneMapModal({
         </div>
 
         {/* Interactive Map Container */}
-        <div className={`scene-map-canvas-wrap is-${layerMode}`}>
+        <div
+          className={`scene-map-canvas-wrap is-${layerMode} is-${docTheme}`}
+          data-zoom-detail={zoomLevel >= 16.5 ? 'full' : 'compact'}
+        >
           <div ref={mapContainerRef} className="scene-map-canvas" />
+
+          <button
+            type="button"
+            className="scene-map-recenter-btn"
+            onClick={() => fitCurrentBounds(true)}
+            title="Recentrer sur les scènes"
+            aria-label="Recentrer la carte"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <circle cx="12" cy="12" r="8" />
+              <line x1="12" y1="2" x2="12" y2="5" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="5" y2="12" />
+              <line x1="19" y1="12" x2="22" y2="12" />
+            </svg>
+            <span className="scene-map-recenter-label">Recentrer</span>
+          </button>
 
           {weather && windDir && (
             <div
