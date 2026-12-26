@@ -1371,10 +1371,6 @@ export default function App() {
   const [resetIncludePrefs, setResetIncludePrefs] = useState(false);
   const [showLegalMentions, setShowLegalMentions] = useState(false);
   const [showBugModal, setShowBugModal] = useState(false);
-  const [showSquadPinModal, setShowSquadPinModal] = useState(false);
-  const [showSquadModal, setShowSquadModal] = useState(false);
-  const logoTapCountRef = useRef(0);
-  const logoTapTimerRef = useRef<number | null>(null);
   const [previousTab, setPreviousTab] = useState<Tab>('daily');
   const [jumpSceneReq, setJumpSceneReq] = useState<{ scene: string; seq: number } | null>(null);
   const [homeSeq, setHomeSeq] = useState(0);
@@ -1412,24 +1408,7 @@ export default function App() {
   useHistoryBack(showResetConfirm, () => setShowResetConfirm(false));
   useHistoryBack(showLegalMentions, () => setShowLegalMentions(false));
   useHistoryBack(showBugModal, () => setShowBugModal(false));
-  useHistoryBack(showSquadPinModal, () => setShowSquadPinModal(false));
-  useHistoryBack(showSquadModal, () => setShowSquadModal(false));
   useHistoryBack(tab === 'shows', () => setTab(previousTab || 'daily'));
-
-  const handleHeaderLogoTap = useCallback(() => {
-    if (logoTapTimerRef.current) {
-      window.clearTimeout(logoTapTimerRef.current);
-    }
-    logoTapCountRef.current += 1;
-    if (logoTapCountRef.current >= 5) {
-      logoTapCountRef.current = 0;
-      setShowSquadPinModal(true);
-      return;
-    }
-    logoTapTimerRef.current = window.setTimeout(() => {
-      logoTapCountRef.current = 0;
-    }, 2200);
-  }, []);
 
   // PWA Installation state and hooks (adaptive iPhone / Android / Mac / Windows)
   const [pwaPrompt, setPwaPrompt] = useState<any>(null);
@@ -1698,16 +1677,9 @@ export default function App() {
         <header className="apple-navbar">
           <div className="apple-navbar-content">
             <div className="apple-brand">
-              <button
-                type="button"
-                className="apple-logo-btn"
-                aria-label="SFX Planner"
-                title="SFX Planner"
-                data-testid="btn-theme-toggle"
-                onClick={handleHeaderLogoTap}
-              >
+              <div className="apple-logo-btn" aria-hidden="true">
                 <Logo />
-              </button>
+              </div>
               <div className="apple-brand-text">
                 <span className="apple-brand-title">SFX Planner</span>
               </div>
@@ -1818,28 +1790,6 @@ export default function App() {
         )}
 
         {showBugModal && <BugReportModal onClose={() => setShowBugModal(false)} />}
-
-        {showSquadPinModal && (
-          <SquadPinModal
-            onClose={() => setShowSquadPinModal(false)}
-            onUnlock={() => {
-              setShowSquadPinModal(false);
-              setFireworkTrigger(t => t + 1);
-              setShowSquadModal(true);
-            }}
-          />
-        )}
-
-        {showSquadModal && (
-          <SquadMatrixModal
-            records={records}
-            activeDate={dailyDate}
-            onClose={() => setShowSquadModal(false)}
-            isStandby={standbyConfig.standby}
-            isAdminBypass={adminBypass}
-            onToggleAdminBypass={toggleAdminBypass}
-          />
-        )}
       </div>
     );
   }
@@ -1865,16 +1815,9 @@ export default function App() {
         <header className="apple-navbar">
           <div className="apple-navbar-content">
             <div className="apple-brand">
-              <button
-                type="button"
-                className="apple-logo-btn"
-                aria-label="Changer le mode d'affichage"
-                title="Changer le mode d'affichage"
-                data-testid="btn-theme-toggle"
-                onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}
-              >
+              <div className="apple-logo-btn" aria-hidden="true">
                 <Logo />
-              </button>
+              </div>
               <div className="apple-brand-text">
                 <span className="apple-brand-title">SFX Planner</span>
               </div>
@@ -2039,28 +1982,6 @@ export default function App() {
 
         {showBugModal && <BugReportModal onClose={() => setShowBugModal(false)} />}
 
-        {showSquadPinModal && (
-          <SquadPinModal
-            onClose={() => setShowSquadPinModal(false)}
-            onUnlock={() => {
-              setShowSquadPinModal(false);
-              setFireworkTrigger(t => t + 1);
-              setShowSquadModal(true);
-            }}
-          />
-        )}
-
-        {showSquadModal && (
-          <SquadMatrixModal
-            records={records}
-            activeDate={dailyDate}
-            onClose={() => setShowSquadModal(false)}
-            isStandby={standbyConfig.standby}
-            isAdminBypass={adminBypass}
-            onToggleAdminBypass={toggleAdminBypass}
-          />
-        )}
-
         {showPwaBanner && !alreadyInstalled && (
           <PwaInstallPopup
             hasNativePrompt={Boolean(pwaPrompt)}
@@ -2102,39 +2023,46 @@ export default function App() {
       <aside className="app-sidebar">
         <header className="app-header">
           <div className="app-header-left">
-            <div
-              className="app-logo"
-              onClick={handleHeaderLogoTap}
-              style={{ cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none' }}
-              title="SFX Planner"
-            >
+            <div className="app-logo" aria-hidden="true">
               <Logo />
             </div>
-            <div className="app-title-wrap" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(true); }} style={{ cursor: 'pointer' }}>
+            <div className="app-title-wrap">
               <div className="app-title">SFX Planner</div>
             </div>
-            <button
-              type="button"
-              className="btn-header-home"
-              onClick={() => {
-                const dates = Array.from(new Set(records.map(r => r.date).filter(Boolean))).sort();
-                const targetDate = resolveDefaultDate(dates);
-                if (targetDate) setDailyDate(targetDate);
-                setTab('daily');
-                setShowSourcesDrawer(false);
-                setShowReadability(false);
-                setJumpSceneReq(null);
-                setHomeSeq(s => s + 1);
-                if (typeof window !== 'undefined') {
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-              }}
-              title="Revenir à la Vue globale d'aujourd'hui"
-              aria-label="Accueil (Vue globale aujourd'hui)"
-              data-testid="btn-home"
-            >
-              <IconHome />
-            </button>
+            <div className="app-header-brand-actions">
+              <button
+                type="button"
+                className="btn-header-home"
+                onClick={() => {
+                  const dates = Array.from(new Set(records.map(r => r.date).filter(Boolean))).sort();
+                  const targetDate = resolveDefaultDate(dates);
+                  if (targetDate) setDailyDate(targetDate);
+                  setTab('daily');
+                  setShowSourcesDrawer(false);
+                  setShowReadability(false);
+                  setJumpSceneReq(null);
+                  setHomeSeq(s => s + 1);
+                  if (typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                title="Revenir à la Vue globale d'aujourd'hui"
+                aria-label="Accueil (Vue globale aujourd'hui)"
+                data-testid="btn-home"
+              >
+                <IconHome />
+              </button>
+              <button
+                type="button"
+                className="btn-header-reset"
+                onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(true); }}
+                title="Réinitialiser les plannings importés"
+                aria-label="Réinitialiser les plannings"
+                data-testid="btn-header-reset"
+              >
+                <IconReset />
+              </button>
+            </div>
           </div>
 
           <div className="app-header-actions">
@@ -2507,28 +2435,6 @@ export default function App() {
       )}
 
       {showBugModal && <BugReportModal onClose={() => setShowBugModal(false)} />}
-
-      {showSquadPinModal && (
-        <SquadPinModal
-          onClose={() => setShowSquadPinModal(false)}
-          onUnlock={() => {
-            setShowSquadPinModal(false);
-            setFireworkTrigger(t => t + 1);
-            setShowSquadModal(true);
-          }}
-        />
-      )}
-
-      {showSquadModal && (
-        <SquadMatrixModal
-          records={records}
-          activeDate={dailyDate}
-          onClose={() => setShowSquadModal(false)}
-          isStandby={standbyConfig.standby}
-          isAdminBypass={adminBypass}
-          onToggleAdminBypass={toggleAdminBypass}
-        />
-      )}
 
       {showPwaBanner && !alreadyInstalled && (
         <PwaInstallPopup
@@ -5492,6 +5398,15 @@ function IconHome() {
   );
 }
 
+function IconReset() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
 function IconEye() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -6337,133 +6252,6 @@ function canonicalSceneKey(sceneRaw: string): string {
   const clean = cleanSceneName(sceneRaw).trim();
   if (isTrainingScene(sceneRaw)) return 'formations';
   return clean.toLowerCase();
-}
-
-function SquadPinModal({ onClose, onUnlock }: { onClose: () => void; onUnlock: () => void }) {
-  const [pin, setPin] = useState('');
-  const [shake, setShake] = useState(false);
-  const [unlocked, setUnlocked] = useState(false);
-
-  const handleDigit = useCallback((digit: string) => {
-    setPin(prev => {
-      if (prev.length >= 4) return prev;
-      const next = prev + digit;
-      if (next.length === 4) {
-        if (next === '0808') {
-          setUnlocked(true);
-          window.setTimeout(() => {
-            onUnlock();
-          }, 180);
-        } else {
-          setShake(true);
-          window.setTimeout(() => {
-            setShake(false);
-            setPin('');
-          }, 460);
-        }
-      }
-      return next;
-    });
-  }, [onUnlock]);
-
-  const handleClear = useCallback(() => {
-    setPin('');
-  }, []);
-
-  const handleBackspace = useCallback(() => {
-    setPin(prev => prev.slice(0, -1));
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key >= '0' && e.key <= '9') {
-        e.preventDefault();
-        handleDigit(e.key);
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        handleBackspace();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, handleDigit, handleBackspace]);
-
-  return (
-    <div className="export-overlay" data-testid="squad-pin-overlay" onClick={onClose}>
-      <div
-        className={`export-modal squad-pin-modal ${shake ? 'is-shaking' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Accès restreint"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '340px' }}
-      >
-        <div className="export-head" style={{ padding: '14px 18px' }}>
-          <div className="export-title" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15 }}>
-            <span>🔒 Accès restreint</span>
-          </div>
-          <button type="button" className="export-close" aria-label="Fermer" onClick={onClose}>×</button>
-        </div>
-
-        <div className="export-body" style={{ padding: '18px 20px 22px 20px', gap: 16 }}>
-          <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--fg-muted)' }}>
-            Composez le code d'accès
-          </div>
-
-          <div className={`squad-pin-slots ${shake ? 'squad-shake' : ''}`}>
-            {[0, 1, 2, 3].map(idx => {
-              const filled = idx < pin.length;
-              return (
-                <div
-                  key={idx}
-                  className={`squad-pin-slot ${filled ? 'is-filled' : ''} ${unlocked ? 'is-unlocked' : ''} ${shake ? 'is-error' : ''}`}
-                >
-                  {filled ? '•' : ''}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="squad-pin-grid">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => (
-              <button
-                key={d}
-                type="button"
-                className="squad-pin-key"
-                onClick={() => handleDigit(d)}
-              >
-                {d}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="squad-pin-key squad-pin-key-action"
-              onClick={handleClear}
-            >
-              Effacer
-            </button>
-            <button
-              type="button"
-              className="squad-pin-key"
-              onClick={() => handleDigit('0')}
-            >
-              0
-            </button>
-            <button
-              type="button"
-              className="squad-pin-key squad-pin-key-action"
-              onClick={handleBackspace}
-              aria-label="Corriger"
-            >
-              ⌫
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 interface SquadCellData {
