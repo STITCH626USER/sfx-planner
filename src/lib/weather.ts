@@ -92,6 +92,12 @@ export interface WindPeakAlert {
   direction: string; // e.g. "SO"
 }
 
+function formatSlotLabel(timeStr: string): string {
+  const h = parseInt(timeStr.slice(0, 2), 10);
+  const m = parseInt(timeStr.slice(3, 5), 10);
+  return m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+}
+
 export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): WindPeakAlert | null {
   if (!weather) return null;
   let bestPeak = Math.max(weather.currentWind, weather.currentGusts);
@@ -105,7 +111,7 @@ export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): Wind
     if (p > bestPeak) {
       bestPeak = p;
       bestTimeStr = h.timeStr;
-      bestHourLabel = `${parseInt(h.timeStr.slice(0, 2), 10)}h`;
+      bestHourLabel = formatSlotLabel(h.timeStr);
       bestDir = h.windCardinal;
     }
   }
@@ -151,45 +157,55 @@ export function getWeatherInfo(code: number, hour = 12): { label: string; icon: 
   };
 }
 
-const CACHE_KEY = 'dlp_weather_cache_v2';
+const CACHE_KEY = 'dlp_weather_cache_v3';
 const CACHE_TTL = 15 * 60 * 1000; // 15 mins
 
-// Fallback realistic weather generator for Chessy / Marne-la-Vallée based on date & current hour
+function toSlotMinutes(hour: number, minute: number): number {
+  return hour * 60 + (minute >= 30 ? 30 : 0);
+}
+
+// Fallback realistic weather generator for Chessy / Marne-la-Vallée based on date & current 30-min slot
 function getFallbackWeather(): DailyWeatherSummary {
   const now = new Date();
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
+  const currentSlotMin = toSlotMinutes(currentHour, currentMinute);
+  const todayIso = now.toISOString().split('T')[0];
 
   const hourly: HourlyWeather[] = [];
   const baseTemp = 17;
 
   for (let h = 8; h <= 23; h++) {
-    // Diurnal temperature curve
-    const tempOffset = Math.sin(((h - 8) / 15) * Math.PI) * 7;
-    const temp = Math.round(baseTemp + tempOffset);
-    const pop = h >= 14 && h <= 17 ? 20 : 5;
-    const weatherCode = pop > 15 ? 2 : 1;
-    const info = getWeatherInfo(weatherCode, h);
-    const windSpeed = 12 + (h % 5);
-    const windGusts = Math.round(windSpeed * 1.7 + (h % 4));
-    const windDir = (225 + (h - 8) * 3) % 360;
-    const dirInfo = formatWindDirection(windDir);
+    for (const m of [0, 30]) {
+      const slotMin = h * 60 + m;
+      const tempOffset = Math.sin(((h + m / 60 - 8) / 15.5) * Math.PI) * 7;
+      const temp = Math.round(baseTemp + tempOffset);
+      const pop = h >= 14 && h <= 17 ? 20 : 5;
+      const weatherCode = pop > 15 ? 2 : 1;
+      const info = getWeatherInfo(weatherCode, h);
+      const windSpeed = 12 + ((h + (m === 30 ? 1 : 0)) % 5);
+      const windGusts = Math.round(windSpeed * 1.7 + (h % 4));
+      const windDir = (225 + (h - 8) * 3 + (m === 30 ? 1 : 0)) % 360;
+      const dirInfo = formatWindDirection(windDir);
+      const hh = String(h).padStart(2, '0');
+      const mm = String(m).padStart(2, '0');
 
-    hourly.push({
-      timeStr: `${String(h).padStart(2, '0')}:00`,
-      fullIso: `${now.toISOString().split('T')[0]}T${String(h).padStart(2, '0')}:00`,
-      temp,
-      weatherCode,
-      weatherLabel: info.label,
-      weatherIcon: info.icon,
-      pop,
-      windSpeed,
-      windGusts,
-      windDirection: dirInfo.deg,
-      windCardinal: dirInfo.cardinal,
-      isCurrentHour: h === currentHour,
-      isPast: h < currentHour,
-    });
+      hourly.push({
+        timeStr: `${hh}:${mm}`,
+        fullIso: `${todayIso}T${hh}:${mm}`,
+        temp,
+        weatherCode,
+        weatherLabel: info.label,
+        weatherIcon: info.icon,
+        pop,
+        windSpeed,
+        windGusts,
+        windDirection: dirInfo.deg,
+        windCardinal: dirInfo.cardinal,
+        isCurrentHour: slotMin === currentSlotMin,
+        isPast: slotMin < currentSlotMin,
+      });
+    }
   }
 
   const currentInfo = getWeatherInfo(1, currentHour);
@@ -225,6 +241,8 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
   const currentMinute = now.getMinutes();
   const updatedStr = `${String(currentHour).padStart(2, '0')}:${String(currentMinute).padStart(2, '0')}`;
 
+  const currentSlotMin = toSlotMinutes(currentHour, currentMinute);
+
   // 1. Check local cache (skipped when user explicitly clicks refresh)
   if (!forceRefresh) {
     try {
@@ -232,13 +250,15 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Date.now() - parsed.timestamp < CACHE_TTL && parsed.date === todayIso) {
-          // Update isCurrentHour and isPast flags based on live currentHour
+          // Update isCurrentHour and isPast flags based on live 30-min slot
           parsed.data.hourly = parsed.data.hourly.map((h: HourlyWeather) => {
             const hVal = parseInt(h.timeStr.slice(0, 2), 10);
+            const mVal = parseInt(h.timeStr.slice(3, 5), 10) || 0;
+            const slotMin = hVal * 60 + mVal;
             return {
               ...h,
-              isCurrentHour: hVal === currentHour,
-              isPast: hVal < currentHour,
+              isCurrentHour: slotMin === currentSlotMin,
+              isPast: slotMin < currentSlotMin,
             };
           });
           return parsed.data;
@@ -249,9 +269,9 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
     }
   }
 
-  // 2. Fetch live data from Open-Meteo
+  // 2. Fetch live data from Open-Meteo (15-min precision aggregated to 30-min slots + hourly POP fallback)
   try {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis&forecast_days=1';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.8722&longitude=2.7758&minutely_15=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis&forecast_days=1';
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -268,33 +288,87 @@ export async function fetchDlpWeather(forceRefresh = false): Promise<DailyWeathe
     const gustsArr: number[] = data.hourly.wind_gusts_10m || [];
     const dirsArr: number[] = data.hourly.wind_direction_10m || [];
 
-    const hourly: HourlyWeather[] = [];
+    const popByHour = new Map<number, number>();
     for (let i = 0; i < times.length; i++) {
-      const iso = times[i];
-      const hourPart = parseInt(iso.slice(11, 13), 10);
+      const hourPart = parseInt(times[i].slice(11, 13), 10);
+      popByHour.set(hourPart, pops[i] ?? 0);
+    }
 
-      // We focus on park schedule hours: 08:00 to 23:00
-      if (hourPart >= 8 && hourPart <= 23) {
-        const wCode = weatherCodes[i] ?? 0;
+    const hourly: HourlyWeather[] = [];
+    const m15 = data.minutely_15;
+    if (m15 && Array.isArray(m15.time) && m15.time.length > 0) {
+      const mTimes: string[] = m15.time;
+      const mTemps: number[] = m15.temperature_2m || [];
+      const mCodes: number[] = m15.weather_code || [];
+      const mWinds: number[] = m15.wind_speed_10m || [];
+      const mGusts: number[] = m15.wind_gusts_10m || [];
+      const mDirs: number[] = m15.wind_direction_10m || [];
+
+      for (let i = 0; i < mTimes.length; i++) {
+        const iso = mTimes[i];
+        const hourPart = parseInt(iso.slice(11, 13), 10);
+        const minPart = parseInt(iso.slice(14, 16), 10);
+
+        if (hourPart < 8 || hourPart > 23) continue;
+        if (minPart !== 0 && minPart !== 30) continue;
+
+        const wCode = mCodes[i] ?? 0;
         const info = getWeatherInfo(wCode, hourPart);
-        const wSpeed = Math.round(winds[i] ?? 0);
-        const wGust = Math.round(gustsArr[i] ?? wSpeed);
-        const wDirInfo = formatWindDirection(dirsArr[i] ?? 0);
+        const wSpeed = Math.round(mWinds[i] ?? 0);
+        const gustA = mGusts[i] ?? wSpeed;
+        const gustB = i + 1 < mGusts.length && mTimes[i + 1]?.slice(0, 13) === iso.slice(0, 13)
+          ? (mGusts[i + 1] ?? gustA)
+          : gustA;
+        const wGust = Math.round(Math.max(gustA, gustB));
+        const wDirInfo = formatWindDirection(mDirs[i] ?? 0);
+        const slotMin = hourPart * 60 + minPart;
+        const hh = String(hourPart).padStart(2, '0');
+        const mm = String(minPart).padStart(2, '0');
+
         hourly.push({
-          timeStr: `${String(hourPart).padStart(2, '0')}:00`,
+          timeStr: `${hh}:${mm}`,
           fullIso: iso,
-          temp: Math.round(temperatures[i]),
+          temp: Math.round(mTemps[i] ?? 0),
           weatherCode: wCode,
           weatherLabel: info.label,
           weatherIcon: info.icon,
-          pop: pops[i] ?? 0,
+          pop: popByHour.get(hourPart) ?? 0,
           windSpeed: wSpeed,
           windGusts: Math.max(wGust, wSpeed),
           windDirection: wDirInfo.deg,
           windCardinal: wDirInfo.cardinal,
-          isCurrentHour: hourPart === currentHour,
-          isPast: hourPart < currentHour,
+          isCurrentHour: slotMin === currentSlotMin,
+          isPast: slotMin < currentSlotMin,
         });
+      }
+    } else {
+      for (let i = 0; i < times.length; i++) {
+        const iso = times[i];
+        const hourPart = parseInt(iso.slice(11, 13), 10);
+
+        if (hourPart >= 8 && hourPart <= 23) {
+          const wCode = weatherCodes[i] ?? 0;
+          const info = getWeatherInfo(wCode, hourPart);
+          const wSpeed = Math.round(winds[i] ?? 0);
+          const wGust = Math.round(gustsArr[i] ?? wSpeed);
+          const wDirInfo = formatWindDirection(dirsArr[i] ?? 0);
+          const slotMin = hourPart * 60;
+          hourly.push({
+            timeStr: `${String(hourPart).padStart(2, '0')}:00`,
+            fullIso: iso,
+            temp: Math.round(temperatures[i]),
+            weatherCode: wCode,
+            weatherLabel: info.label,
+            weatherIcon: info.icon,
+            pop: pops[i] ?? 0,
+            windSpeed: wSpeed,
+            windGusts: Math.max(wGust, wSpeed),
+            windDirection: wDirInfo.deg,
+            windCardinal: wDirInfo.cardinal,
+            isCurrentHour: slotMin === currentSlotMin,
+            isPast: slotMin < currentSlotMin,
+          });
+        }
       }
     }
 

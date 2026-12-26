@@ -546,7 +546,7 @@ function DlpShowsPanel() {
                       className="dlp-weather-hourly-track"
                       data-testid="dlp-weather-hourly-track"
                       role="region"
-                      aria-label="Défilement météo heure par heure"
+                      aria-label="Défilement météo par tranche de 30 minutes"
                     >
                       {weather.hourly.map((hItem) => {
                         const isSelected = selectedHourStr === hItem.timeStr;
@@ -557,7 +557,7 @@ function DlpShowsPanel() {
                           <button
                             key={hItem.timeStr}
                             type="button"
-                            className={`dlp-hour-card is-wind-card-${hSev} ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
+                            className={`dlp-hour-card ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
                             data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
                             aria-pressed={isSelected}
                             onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
