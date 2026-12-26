@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { PlanningRecord } from './lib/parsePdf';
 import { getGoogleMapsUrl, getSceneLocation, type ParkZone, type SceneLocation } from './lib/sceneLocations';
-import { cleanSceneName, formatDisplaySceneName, getSceneColor, getShiftLiveStatus, parseRange } from './lib/utils';
+import { cleanRoleLabel, cleanSceneName, compareShiftTimes, formatDisplaySceneName, getSceneColor, getShiftLiveStatus, isTrainingScene, parseRange, prettyName, splitPrettyName } from './lib/utils';
 import { useEscapeKey, useHistoryBack } from './lib/ergo';
 import { fetchDlpWeather, formatWindDirection, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
 
@@ -24,6 +24,14 @@ function formatTileUrl(template: string, coords: L.Coords): string {
     .replace('{y}', String(coords.y));
 }
 
+interface SceneTech {
+  employee: string;
+  last: string;
+  first: string;
+  time: string;
+  role: string;
+}
+
 interface SceneEntry {
   sceneKey: string;
   displayName: string;
@@ -32,6 +40,7 @@ interface SceneEntry {
   accent: string;
   isMyScene: boolean;
   isLive: boolean;
+  techs: SceneTech[];
 }
 
 interface LocationCluster {
@@ -131,6 +140,27 @@ export function SceneMapModal({
       const accent = getSceneColor(cleanSceneName(sceneKey)).accent;
       const isMyScene = myTodayScenes.has(sceneKey);
 
+      const techs: SceneTech[] = [...recs]
+        .sort((a, b) => {
+          const tA = isTrainingScene(a.scene) && a.shiftTime ? a.shiftTime : a.time;
+          const tB = isTrainingScene(b.scene) && b.shiftTime ? b.shiftTime : b.time;
+          const timeDiff = compareShiftTimes(tA, tB);
+          if (timeDiff !== 0) return timeDiff;
+          return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
+        })
+        .map(r => {
+          const displayedTime = isTrainingScene(r.scene) && r.shiftTime ? r.shiftTime : r.time;
+          const { last, first } = splitPrettyName(prettyName(r.employee));
+          const cleanedRole = r.role ? cleanRoleLabel(r.role) : '';
+          return {
+            employee: r.employee,
+            last,
+            first,
+            time: displayedTime,
+            role: cleanedRole && cleanedRole.toLowerCase() !== 'tech' ? cleanedRole : '',
+          };
+        });
+
       const entry: SceneEntry = {
         sceneKey,
         displayName,
@@ -139,6 +169,7 @@ export function SceneMapModal({
         accent,
         isMyScene,
         isLive,
+        techs,
       };
 
       const existing = map.get(loc.id);
@@ -169,6 +200,7 @@ export function SceneMapModal({
     const mine = clusters.find(c => c.hasMyScene);
     return mine ? mine.location.id : clusters[0]?.location.id ?? null;
   });
+  const [expandedSceneKey, setExpandedSceneKey] = useState<string | null>(null);
 
   const filteredClusters = useMemo(
     () => (parkFilter === 'all' ? clusters : clusters.filter(c => c.location.park === parkFilter)),
@@ -182,6 +214,18 @@ export function SceneMapModal({
     }
     return filteredClusters[0] || null;
   }, [filteredClusters, selectedId]);
+
+  const activeScene = useMemo(() => {
+    if (!selectedCluster) return null;
+    if (expandedSceneKey) {
+      const match = selectedCluster.scenes.find(sc => sc.sceneKey === expandedSceneKey);
+      if (match) return match;
+    }
+    if (selectedCluster.scenes.length === 1) {
+      return selectedCluster.scenes[0];
+    }
+    return null;
+  }, [selectedCluster, expandedSceneKey]);
 
   const parkCounts = useMemo(() => {
     const counts = { all: 0, dlp: 0, daw: 0, backstage: 0 };
@@ -550,23 +594,54 @@ export function SceneMapModal({
               </div>
 
               <div className="scene-map-scenes-row">
-                {selectedCluster.scenes.map(sc => (
-                  <button
-                    key={sc.sceneKey}
-                    type="button"
-                    className={`scene-map-scene-pill ${sc.isMyScene ? 'is-my-scene' : ''}`}
-                    style={{ '--sc-color': sc.accent } as React.CSSProperties}
-                    onClick={() => onSelectScene(sc.sceneKey)}
-                  >
-                    <span className="scene-map-scene-name">
-                      {sc.isMyScene ? '★ ' : ''}
-                      {sc.displayName}
-                    </span>
-                    {sc.rangeLabel && <span className="scene-map-scene-time">{sc.rangeLabel}</span>}
-                    <span className="scene-map-scene-count">{sc.techCount}</span>
-                  </button>
-                ))}
+                {selectedCluster.scenes.map(sc => {
+                  const isActive = activeScene?.sceneKey === sc.sceneKey;
+                  return (
+                    <button
+                      key={sc.sceneKey}
+                      type="button"
+                      className={`scene-map-scene-pill ${sc.isMyScene ? 'is-my-scene' : ''} ${isActive ? 'is-active' : ''}`}
+                      style={{ '--sc-color': sc.accent } as React.CSSProperties}
+                      aria-expanded={isActive}
+                      onClick={() => {
+                        setExpandedSceneKey(prev => (prev === sc.sceneKey && selectedCluster.scenes.length > 1 ? null : sc.sceneKey));
+                      }}
+                    >
+                      <span className="scene-map-scene-name">
+                        {sc.isMyScene ? '★ ' : ''}
+                        {sc.displayName}
+                      </span>
+                      {sc.rangeLabel && <span className="scene-map-scene-time">{sc.rangeLabel}</span>}
+                      <span className="scene-map-scene-count">{sc.techCount}</span>
+                    </button>
+                  );
+                })}
               </div>
+
+              {activeScene && (
+                <div className="scene-map-techs-panel">
+                  <div className="scene-map-techs-list" aria-label={`Équipe ${activeScene.displayName}`}>
+                    {activeScene.techs.map(t => (
+                      <span
+                        key={`${t.employee}-${t.time}`}
+                        className="scene-map-tech-chip"
+                        title={t.role ? `${t.last} ${t.first} · ${t.role} · ${t.time}` : `${t.last} ${t.first} · ${t.time}`}
+                      >
+                        <strong>{t.last}</strong>
+                        {t.first ? ` ${t.first}` : ''}
+                        {t.time && <span className="scene-map-tech-time">{t.time}</span>}
+                      </span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="scene-map-jump-btn"
+                    onClick={() => onSelectScene(activeScene.sceneKey)}
+                  >
+                    Ouvrir →
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <div className="scene-map-empty">Aucune scène géolocalisée pour ce filtre.</div>

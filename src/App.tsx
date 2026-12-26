@@ -14,7 +14,7 @@ import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName,
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { SceneMapModal } from './SceneMapModal';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
-import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
+import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary, type HourlyWeather } from './lib/weather';
 
 
 type Tab = 'recherche' | 'daily' | 'shows';
@@ -165,6 +165,121 @@ function WindArrowSvg({ blowDeg, size = 12 }: { blowDeg: number; size?: number }
     >
       <path d="M12 3l6 15-6-3.5L6 18l6-15z" fill="currentColor" />
     </svg>
+  );
+}
+
+function WindGustSparkline({
+  slots,
+  selectedTimeStr,
+  onSelectSlot,
+}: {
+  slots: HourlyWeather[];
+  selectedTimeStr: string | null;
+  onSelectSlot: (timeStr: string | null) => void;
+}) {
+  if (!slots || slots.length < 2) return null;
+
+  const maxGust = Math.max(...slots.map(s => Math.max(s.windSpeed, s.windGusts)), 0);
+  const maxY = Math.max(62, Math.ceil(maxGust / 10) * 10 + 4);
+  const n = slots.length;
+  const vbW = 600;
+  const vbH = 68;
+  const xAt = (i: number) => (n > 1 ? (i / (n - 1)) * vbW : vbW / 2);
+  const yAt = (val: number) => vbH - Math.max(0, Math.min(val, maxY)) / maxY * vbH;
+
+  const gustPts = slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windGusts).toFixed(1)}`).join(' ');
+  const windPts = slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windSpeed).toFixed(1)}`).join(' ');
+  const areaPath = `M 0,${vbH} L ${slots.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.windGusts).toFixed(1)}`).join(' L ')} L ${vbW},${vbH} Z`;
+
+  const y50 = yAt(50);
+  const y54 = yAt(54);
+  const pct50 = (1 - 50 / maxY) * 100;
+  const pct54 = (1 - 54 / maxY) * 100;
+
+  const strokeColor = maxGust > 54 ? '#f87171' : maxGust >= 45 ? '#fbbf24' : '#38bdf8';
+  const curIdx = slots.findIndex(s => s.isCurrentHour);
+  const selIdx = selectedTimeStr ? slots.findIndex(s => s.timeStr === selectedTimeStr) : -1;
+
+  const axisLabels = ['08:00', '12:00', '16:00', '20:00', '23:30'];
+
+  return (
+    <div className="dlp-wind-sparkline-card" aria-label="Courbe des rafales par tranche de 30 minutes">
+      <div className="dlp-sparkline-head">
+        <span className="dlp-sparkline-title">Tendance rafales (30 min)</span>
+        <div className="dlp-sparkline-legend">
+          <span className="dlp-sparkline-leg is-50">— 50 km/h</span>
+          <span className="dlp-sparkline-leg is-54">— 54 km/h</span>
+        </div>
+      </div>
+
+      <div className="dlp-sparkline-plot">
+        <svg viewBox={`0 0 ${vbW} ${vbH}`} preserveAspectRatio="none" className="dlp-sparkline-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="sfxGustGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.3" />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
+          <line x1="0" y1={y50} x2={vbW} y2={y50} stroke="#f59e0b" strokeOpacity="0.72" strokeWidth="1" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1={y54} x2={vbW} y2={y54} stroke="#ef4444" strokeOpacity="0.82" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+
+          {curIdx >= 0 && (
+            <line x1={xAt(curIdx)} y1="0" x2={xAt(curIdx)} y2={vbH} stroke="#fbbf24" strokeOpacity="0.5" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+          )}
+          {selIdx >= 0 && (
+            <line x1={xAt(selIdx)} y1="0" x2={xAt(selIdx)} y2={vbH} stroke="#38bdf8" strokeOpacity="0.8" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
+          )}
+
+          <path d={areaPath} fill="url(#sfxGustGrad)" />
+          <polyline points={windPts} fill="none" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <polyline points={gustPts} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+
+        <span className="dlp-sparkline-threshold-tag is-50" style={{ top: `${pct50}%` }}>50</span>
+        <span className="dlp-sparkline-threshold-tag is-54" style={{ top: `${pct54}%` }}>54</span>
+
+        {curIdx >= 0 && (
+          <span
+            className="dlp-sparkline-dot is-current"
+            style={{
+              left: `${(curIdx / (n - 1)) * 100}%`,
+              top: `${(1 - Math.min(slots[curIdx].windGusts, maxY) / maxY) * 100}%`,
+            }}
+            aria-hidden="true"
+          />
+        )}
+        {selIdx >= 0 && (
+          <span
+            className="dlp-sparkline-dot is-selected"
+            style={{
+              left: `${(selIdx / (n - 1)) * 100}%`,
+              top: `${(1 - Math.min(slots[selIdx].windGusts, maxY) / maxY) * 100}%`,
+            }}
+            aria-hidden="true"
+          />
+        )}
+
+        <div className="dlp-sparkline-hits">
+          {slots.map(slot => (
+            <button
+              key={slot.timeStr}
+              type="button"
+              className="dlp-sparkline-hit"
+              aria-label={`Inspecter ${slot.timeStr} (${slot.windSpeed}/${slot.windGusts} km/h)`}
+              title={`${slot.timeStr} · Vent ${slot.windSpeed} / Rafales ${slot.windGusts} km/h`}
+              onClick={() => onSelectSlot(selectedTimeStr === slot.timeStr ? null : slot.timeStr)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="dlp-sparkline-axis" aria-hidden="true">
+        {axisLabels.map(lbl => (
+          <span key={lbl}>{lbl.endsWith(':00') ? `${parseInt(lbl.slice(0, 2), 10)}h` : lbl.replace(':', 'h')}</span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -543,6 +658,19 @@ function DlpShowsPanel() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Gust Sparkline with 50 / 54 km/h thresholds */}
+                  <WindGustSparkline
+                    slots={weather.hourly}
+                    selectedTimeStr={selectedHourStr}
+                    onSelectSlot={(ts) => {
+                      setSelectedHourStr(ts);
+                      if (ts && weatherScrollRef.current) {
+                        const target = weatherScrollRef.current.querySelector(`[data-testid="weather-hour-${ts.replace(':', '')}"]`);
+                        if (target) target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                      }
+                    }}
+                  />
 
                   {/* Hourly Weather Scroller (clickable to inspect each hour's wind & forecast) */}
                   <div className="dlp-weather-scroll-container">
