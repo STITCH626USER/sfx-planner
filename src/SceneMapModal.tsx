@@ -233,10 +233,10 @@ export function SceneMapModal({
       minZoom: 13,
       maxZoom: 19,
       zoomControl: true,
-      attributionControl: true,
+      attributionControl: false,
     });
 
-    map.attributionControl?.setPrefix('Leaflet');
+    L.control.attribution({ prefix: false }).addTo(map);
 
     tileGroupRef.current = L.layerGroup().addTo(map);
     markersGroupRef.current = L.layerGroup().addTo(map);

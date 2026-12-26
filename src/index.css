@@ -14211,6 +14211,10 @@ nav.seg button[aria-selected="true"] {
   color: #fbbf24 !important;
 }
 
+.scene-map-canvas-wrap .leaflet-attribution-flag {
+  display: none !important;
+}
+
 .scene-map-wind-pill {
   position: absolute;
   top: 10px;
