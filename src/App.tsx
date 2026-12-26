@@ -4564,9 +4564,7 @@ function DailyPanel({
   const [dailySearch, setDailySearch] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchInputRef = useRef<HTMLDivElement>(null);
-  const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem('sfx_timeline_collapsed') === 'true'; } catch { return false; }
-  });
+  const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(true);
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(() => new Set());
   const [highlightedScene, setHighlightedScene] = useState<string | null>(null);
   const [highlightedRowKey, setHighlightedRowKey] = useState<string | null>(null);
@@ -4658,11 +4656,7 @@ function DailyPanel({
   }, [dailySearch]);
 
   const toggleTimeline = () => {
-    setTimelineCollapsed(prev => {
-      const next = !prev;
-      try { localStorage.setItem('sfx_timeline_collapsed', String(next)); } catch { }
-      return next;
-    });
+    setTimelineCollapsed(prev => !prev);
   };
 
   const jumpToScene = (scene: string) => {
@@ -5377,8 +5371,32 @@ function DailyPanel({
           </div>
 
           {timelineData && (
-            <div className={`daily-timecode-ruler ${timelineCollapsed ? 'is-collapsed' : ''}`} aria-label="Amplitude horaire de la journée">
-              <div className="tc-ruler-header">
+            <div
+              className={`daily-timecode-ruler ${timelineCollapsed ? 'is-collapsed' : ''}`}
+              aria-label="Amplitude horaire de la journée"
+              role={timelineCollapsed ? 'button' : undefined}
+              tabIndex={timelineCollapsed ? 0 : undefined}
+              aria-expanded={!timelineCollapsed}
+              onClick={() => {
+                if (timelineCollapsed) toggleTimeline();
+              }}
+              onKeyDown={(e) => {
+                if (timelineCollapsed && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  toggleTimeline();
+                }
+              }}
+            >
+              <div
+                className="tc-ruler-header"
+                style={{ cursor: 'pointer' }}
+                onClick={(e) => {
+                  if (!timelineCollapsed) {
+                    e.stopPropagation();
+                    toggleTimeline();
+                  }
+                }}
+              >
                 <div className="tc-ruler-summary">
                   <span className="tc-ruler-title">Amplitude</span>
                   <span className="tc-ruler-range">{timelineData.minLabel}–{timelineData.maxLabel}</span>
@@ -5395,19 +5413,17 @@ function DailyPanel({
                     <button
                       type="button"
                       className="btn-toggle-all-scenes"
-                      onClick={toggleAllScenes}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleAllScenes();
+                      }}
                     >
                       {allScenesCollapsed ? 'Tout déplier ▾' : 'Tout replier ▴'}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="tc-collapse-btn"
-                    onClick={toggleTimeline}
-                    aria-expanded={!timelineCollapsed}
-                  >
+                  <span className="tc-collapse-btn" aria-hidden="true">
                     {timelineCollapsed ? 'Afficher ▾' : 'Masquer ▴'}
-                  </button>
+                  </span>
                 </div>
               </div>
 
@@ -7111,6 +7127,7 @@ function SquadMatrixModal({
 }) {
   const isCompareMode = mode === 'compare';
   const storageKey = isCompareMode ? COMPARE_STORAGE_KEY : SQUAD_STORAGE_KEY;
+  const [myProfile] = useMyProfile();
 
   const [selectedCell, setSelectedCell] = useState<{ techId: string; date: string } | null>(null);
   useEscapeKey(true, () => {
@@ -7159,6 +7176,18 @@ function SquadMatrixModal({
       .filter(emp => !members.some(m => recordMatchesSquadMember(emp, m)))
       .sort((a, b) => prettyName(a).localeCompare(prettyName(b), 'fr'));
   }, [records, members]);
+
+  const myProfileInRecords = useMemo(() => {
+    if (!myProfile) return null;
+    for (const r of records) {
+      if (r.employee && isSameEmployee(r.employee, myProfile)) return r.employee;
+    }
+    return null;
+  }, [records, myProfile]);
+
+  const canQuickAddMe = Boolean(
+    myProfileInRecords && !members.some(m => recordMatchesSquadMember(myProfileInRecords, m))
+  );
 
   const suggestions = useMemo(() => {
     const qTokens = normalizeTokens(addQuery);
@@ -7339,6 +7368,11 @@ function SquadMatrixModal({
     };
   }, [matrixData, members]);
 
+  const sharedDaysCount = useMemo(
+    () => visibleDates.filter(d => getDayStats(d).sharedScenes.length > 0).length,
+    [visibleDates, getDayStats]
+  );
+
   // Compute selected cell detail data
   const selectedData = useMemo(() => {
     if (!selectedCell) return null;
@@ -7419,72 +7453,247 @@ function SquadMatrixModal({
       >
         {/* Top Modal Header */}
         <div className="export-head squad-modal-head">
-          <div className="export-title" style={{ fontSize: 16 }}>
-            {isCompareMode ? 'Croiser les plannings' : 'Planning Escouade Spéciale'}
+          <div className="squad-head-brand">
+            <div className="squad-head-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <div className="squad-head-titles">
+              <div className="export-title">
+                {isCompareMode ? 'Croiser les plannings' : 'Planning Escouade Spéciale'}
+              </div>
+              <div className="squad-head-sub">
+                {members.length >= 2
+                  ? `${members.length} techniciens · ${sharedDaysCount} jour${sharedDaysCount > 1 ? 's' : ''} en commun`
+                  : 'Comparez jours & scènes en commun'}
+              </div>
+            </div>
           </div>
-          <button
-            type="button"
-            className="squad-export-pdf-btn"
-            style={{ marginLeft: 'auto', marginRight: !isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) ? 8 : 10 }}
-            disabled={members.length === 0 || visibleDates.length === 0}
-            title="Exporter ce tableau en PDF"
-            onClick={async () => {
-              try {
-                const sub = visibleDates.length > 0
-                  ? `${formatDateLong(visibleDates[0])} — ${formatDateLong(visibleDates[visibleDates.length - 1])}`
-                  : 'Comparatif';
-                await exportSquadPdf({
-                  title: isCompareMode ? 'Croiser les plannings' : 'Escouade Spéciale',
-                  subtitle: sub,
-                  members: members.map(m => ({ id: m.id, name: m.name })),
-                  dates: visibleDates,
-                  records,
-                  matchMember: (emp, memberId) => {
-                    const m = members.find(x => x.id === memberId);
-                    return m ? recordMatchesSquadMember(emp, m) : false;
-                  },
-                });
-                showToast({ tone: 'success', message: 'PDF comparatif exporté' });
-              } catch (err) {
-                console.error('Squad PDF export failed', err);
-                showToast({ tone: 'error', message: 'Erreur lors de l’export PDF.' });
-              }
-            }}
-          >
-            <IconDownload />
-            <span>PDF</span>
-          </button>
-          {!isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) && (
+          <div className="squad-head-actions">
             <button
               type="button"
-              className="squad-admin-toggle-btn"
-              style={{
-                marginRight: '12px',
-                fontSize: 11.5,
-                fontWeight: 600,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                border: isAdminBypass ? '1px solid #ef4444' : '1px solid #10b981',
-                background: isAdminBypass ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                color: isAdminBypass ? '#f87171' : '#34d399',
-                cursor: 'pointer',
-              }}
-              onClick={() => {
-                onToggleAdminBypass(!isAdminBypass);
-                if (!isAdminBypass) {
-                  onClose();
+              className="squad-export-pdf-btn"
+              disabled={members.length === 0 || visibleDates.length === 0}
+              title="Exporter ce tableau en PDF"
+              onClick={async () => {
+                try {
+                  const sub = visibleDates.length > 0
+                    ? `${formatDateLong(visibleDates[0])} — ${formatDateLong(visibleDates[visibleDates.length - 1])}`
+                    : 'Comparatif';
+                  await exportSquadPdf({
+                    title: isCompareMode ? 'Croiser les plannings' : 'Escouade Spéciale',
+                    subtitle: sub,
+                    members: members.map(m => ({ id: m.id, name: m.name })),
+                    dates: visibleDates,
+                    records,
+                    matchMember: (emp, memberId) => {
+                      const m = members.find(x => x.id === memberId);
+                      return m ? recordMatchesSquadMember(emp, m) : false;
+                    },
+                  });
+                  showToast({ tone: 'success', message: 'PDF comparatif exporté' });
+                } catch (err) {
+                  console.error('Squad PDF export failed', err);
+                  showToast({ tone: 'error', message: 'Erreur lors de l’export PDF.' });
                 }
               }}
-              title={isAdminBypass ? "Rétablir le mode veille sur cet appareil" : "Déverrouiller l'accès sur cet appareil sans modifier GitHub"}
             >
-              {isAdminBypass ? '🔒 Rétablir la veille locale' : '🔓 Déverrouiller sur cet appareil'}
+              <IconDownload />
+              <span>PDF</span>
             </button>
-          )}
-          <button type="button" className="export-close" aria-label="Fermer" onClick={onClose}>×</button>
+            {!isCompareMode && onToggleAdminBypass && (isStandby || isAdminBypass) && (
+              <button
+                type="button"
+                className="squad-admin-toggle-btn"
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  border: isAdminBypass ? '1px solid #ef4444' : '1px solid #10b981',
+                  background: isAdminBypass ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                  color: isAdminBypass ? '#f87171' : '#34d399',
+                  cursor: 'pointer',
+                }}
+                onClick={() => {
+                  onToggleAdminBypass(!isAdminBypass);
+                  if (!isAdminBypass) {
+                    onClose();
+                  }
+                }}
+                title={isAdminBypass ? "Rétablir le mode veille sur cet appareil" : "Déverrouiller l'accès sur cet appareil sans modifier GitHub"}
+              >
+                {isAdminBypass ? '🔒 Rétablir veille' : '🔓 Déverrouiller'}
+              </button>
+            )}
+            <button type="button" className="export-close" aria-label="Fermer" onClick={onClose}>×</button>
+          </div>
         </div>
 
         {/* Body */}
         <div className="export-body squad-modal-body">
+          {/* Composer Card: Search + Quick Actions + Member Chips */}
+          <div className="squad-composer-card">
+            <div className="squad-composer-top">
+              <div className="squad-composer-label">
+                <span>Équipe à comparer</span>
+                <span className="squad-composer-count">{members.length}</span>
+              </div>
+              <div className="squad-composer-actions">
+                {canQuickAddMe && myProfileInRecords && (
+                  <button
+                    type="button"
+                    className="squad-quick-me-btn"
+                    onClick={() => handleAddEmployee(myProfileInRecords)}
+                  >
+                    <span aria-hidden="true">★</span>
+                    <span>+ Moi</span>
+                  </button>
+                )}
+                {isCustomSquad && (
+                  <button
+                    type="button"
+                    className="squad-reset-btn"
+                    onClick={handleResetDefault}
+                    title={isCompareMode ? 'Vider la sélection' : 'Revenir à la liste par défaut'}
+                    data-testid="squad-reset-btn"
+                  >
+                    {isCompareMode ? 'Vider' : '↺ Défaut'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="squad-add-bar">
+              <div className="squad-add-input-wrap" role="search">
+                <span className="squad-add-search-icon" aria-hidden="true">
+                  <IconSearch />
+                </span>
+                <NoAutofillSearchBox
+                  className="squad-add-input"
+                  value={addQuery}
+                  onChange={(v) => {
+                    setAddQuery(v);
+                    setDropdownOpen(true);
+                  }}
+                  placeholder="Ajouter un technicien par nom…"
+                  ariaLabel="Ajouter un technicien par nom"
+                  testId="squad-add-input"
+                  onFocus={() => setDropdownOpen(true)}
+                  onBlur={() => {
+                    window.setTimeout(() => setDropdownOpen(false), 150);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleAddAction();
+                    } else if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setDropdownOpen(false);
+                    }
+                  }}
+                />
+                {addQuery && (
+                  <button
+                    type="button"
+                    className="squad-add-clear-btn"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setAddQuery('');
+                    }}
+                    aria-label="Effacer la saisie"
+                  >
+                    ✕
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="squad-add-btn"
+                  disabled={!addQuery.trim() && suggestions.length === 0}
+                  onClick={handleAddAction}
+                  title="Ajouter ce technicien"
+                  aria-label="Ajouter ce technicien"
+                  data-testid="squad-add-btn"
+                >
+                  <span aria-hidden="true">+</span>
+                  <span className="squad-add-btn-label">Ajouter</span>
+                </button>
+              </div>
+
+              {dropdownOpen && (addQuery.trim().length > 0 || (isCompareMode && members.length === 0 && suggestions.length > 0)) && (
+                <div className="squad-add-dropdown" role="listbox">
+                  {suggestions.length > 0 ? (
+                    suggestions.map(emp => {
+                      const { last, first } = splitPrettyName(prettyName(emp));
+                      return (
+                        <button
+                          key={emp}
+                          type="button"
+                          className="squad-add-option"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleAddEmployee(emp);
+                          }}
+                        >
+                          <span className="squad-add-option-name">
+                            <strong>{last}</strong>
+                            {first ? ` ${first}` : ''}
+                          </span>
+                          <span className="squad-add-option-pill">+ Ajouter</span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <button
+                      type="button"
+                      className="squad-add-option is-manual"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleAddAction();
+                      }}
+                    >
+                      <span className="squad-add-option-name">
+                        Ajouter « {addQuery.trim()} » manuellement
+                      </span>
+                      <span className="squad-add-option-pill">+</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {members.length > 0 && (
+              <div className="squad-selected-chips" aria-label="Techniciens sélectionnés">
+                {members.map(member => {
+                  const workedInView = visibleDates.filter(d => matrixData.get(d)?.has(member.id)).length;
+                  return (
+                    <span
+                      key={member.id}
+                      className="squad-member-chip"
+                      style={{ '--chip-color': member.color } as React.CSSProperties}
+                    >
+                      <span className="squad-tech-dot" style={{ background: member.color }} />
+                      <span className="squad-member-chip-name">{member.short}</span>
+                      <span className="squad-member-chip-days">{workedInView}j</span>
+                      <button
+                        type="button"
+                        className="squad-member-chip-rm"
+                        onClick={() => handleRemoveMember(member.id)}
+                        title={`Retirer ${member.name}`}
+                        aria-label={`Retirer ${member.name}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Week Switcher */}
           {weeks.length > 1 && (
             <div className="squad-week-bar">
@@ -7522,231 +7731,154 @@ function SquadMatrixModal({
             </div>
           )}
 
-          {/* Search + Add Technician Toolbar */}
-          <div className="squad-add-bar">
-            <div className="squad-add-input-wrap" role="search">
-              <span className="squad-add-search-icon" aria-hidden="true">
-                <IconSearch />
-              </span>
-              <NoAutofillSearchBox
-                className="squad-add-input"
-                value={addQuery}
-                onChange={(v) => {
-                  setAddQuery(v);
-                  setDropdownOpen(true);
-                }}
-                placeholder="Rechercher à ajouter..."
-                ariaLabel="Rechercher à ajouter"
-                testId="squad-add-input"
-                onFocus={() => setDropdownOpen(true)}
-                onBlur={() => {
-                  window.setTimeout(() => setDropdownOpen(false), 150);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleAddAction();
-                  } else if (e.key === 'Escape') {
-                    e.stopPropagation();
-                    setDropdownOpen(false);
-                  }
-                }}
-              />
-              {addQuery && (
+          {/* Matrix Table or Inviting Empty State */}
+          {members.length === 0 ? (
+            <div className="squad-empty-state">
+              <div className="squad-empty-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+              <div className="squad-empty-title">
+                {isCompareMode ? 'Composez votre comparatif' : 'Escouade vide'}
+              </div>
+              <div className="squad-empty-sub">
+                {isCompareMode
+                  ? 'Ajoutez 2 techniciens ou plus ci-dessus pour repérer instantanément leurs jours et scènes en commun.'
+                  : 'Tapez un nom ci-dessus puis appuyez sur + Ajouter pour composer votre escouade.'}
+              </div>
+              {canQuickAddMe && myProfileInRecords && (
                 <button
                   type="button"
-                  className="squad-add-clear-btn"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    setAddQuery('');
-                  }}
-                  aria-label="Effacer la saisie"
+                  className="squad-empty-cta"
+                  onClick={() => handleAddEmployee(myProfileInRecords)}
                 >
-                  ✕
+                  ★ Ajouter mon profil
                 </button>
               )}
-              <button
-                type="button"
-                className="squad-add-btn"
-                disabled={!addQuery.trim() && suggestions.length === 0}
-                onClick={handleAddAction}
-                title="Ajouter ce technicien à l'escouade"
-                aria-label="Ajouter à l'escouade"
-                data-testid="squad-add-btn"
-              >
-                +
-              </button>
             </div>
-
-            {isCustomSquad && (
-              <button
-                type="button"
-                className="squad-reset-btn"
-                onClick={handleResetDefault}
-                title={isCompareMode ? 'Vider la sélection' : 'Revenir à la liste par défaut'}
-                data-testid="squad-reset-btn"
-              >
-                {isCompareMode ? 'Vider' : '↺ Défaut'}
-              </button>
-            )}
-
-            {dropdownOpen && (addQuery.trim().length > 0 || (isCompareMode && members.length === 0 && suggestions.length > 0)) && (
-              <div className="squad-add-dropdown" role="listbox">
-                {suggestions.length > 0 ? (
-                  suggestions.map(emp => (
-                    <button
-                      key={emp}
-                      type="button"
-                      className="squad-add-option"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleAddEmployee(emp);
-                      }}
-                    >
-                      <span className="squad-add-option-name">{prettyName(emp)}</span>
-                      <span className="squad-add-option-pill">+ Ajouter</span>
-                    </button>
-                  ))
-                ) : (
-                  <button
-                    type="button"
-                    className="squad-add-option is-manual"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handleAddAction();
-                    }}
-                  >
-                    <span className="squad-add-option-name">
-                      Ajouter « {addQuery.trim()} » manuellement
-                    </span>
-                    <span className="squad-add-option-pill">+</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Matrix Table */}
-          <div className="squad-matrix-stage">
-            <div className="squad-table-scroll">
-              <table className="squad-matrix-table">
-                <thead>
-                  <tr>
-                    <th className="squad-th-tech">
-                      <div>Techniciens ({members.length})</div>
-                    </th>
-                    {visibleDates.map(d => {
-                      const { dayShort, ddmm } = formatShortDayHeader(d);
-                      const stats = getDayStats(d);
-                      const isTodayCol = d === todayIso;
-                      const sharedTitle = stats.sharedScenes
-                        .map(([, info]) => `${info.sceneName} (${info.techIds.length})`)
-                        .join(', ');
-                      const highThreshold = members.length > 0 ? Math.max(2, Math.ceil(members.length * 0.6)) : 999;
-
-                      return (
-                        <th
-                          key={d}
-                          className={`squad-th-day ${isTodayCol ? 'is-today' : ''}`}
-                        >
-                          <div className="squad-th-day-label">
-                            <span>{dayShort} {ddmm}</span>
-                            {isTodayCol && <span className="squad-today-dot" title="Aujourd'hui" />}
-                          </div>
-                          <div className="squad-th-badges">
-                            <span className={`squad-count-pill ${stats.presentCount >= highThreshold ? 'is-high' : ''}`}>
-                              {stats.presentCount}/{members.length}
-                            </span>
-                            {stats.sharedScenes.length > 0 && (
-                              <span
-                                className="squad-shared-pill"
-                                title={`Même scène : ${sharedTitle}`}
-                              >
-                                📍{stats.maxSameScene}
-                              </span>
-                            )}
-                          </div>
+          ) : (
+            <>
+              <div className="squad-matrix-stage">
+                <div className="squad-table-scroll">
+                  <table className="squad-matrix-table">
+                    <thead>
+                      <tr>
+                        <th className="squad-th-tech">
+                          <div>Techniciens ({members.length})</div>
                         </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.length === 0 ? (
-                    <tr>
-                      <td colSpan={visibleDates.length + 1} className="squad-empty-row">
-                        {isCompareMode
-                          ? <>Ajoutez au moins 2 techniciens ci-dessus pour croiser leurs plannings et repérer vos jours &amp; scènes en commun.</>
-                          : <>Aucun technicien sélectionné. Tapez un nom ci-dessus puis appuyez sur <strong>+</strong> pour composer votre escouade.</>
-                        }
-                      </td>
-                    </tr>
-                  ) : (
-                    members.map(member => {
-                      const workedInView = visibleDates.filter(d => matrixData.get(d)?.has(member.id)).length;
-                      return (
-                        <tr key={member.id}>
-                          <td className="squad-td-tech">
-                            <div className="squad-td-tech-inner">
-                              <span className="squad-tech-dot" style={{ background: member.color }} />
-                              <span className="squad-td-tech-name">{member.short}</span>
-                              <span className="squad-td-tech-days">{workedInView}j</span>
-                              <button
-                                type="button"
-                                className="squad-remove-tech-btn"
-                                onClick={() => handleRemoveMember(member.id)}
-                                title={`Retirer ${member.name}`}
-                                aria-label={`Retirer ${member.name}`}
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </td>
-                          {visibleDates.map(d => {
-                            const cell = matrixData.get(d)?.get(member.id);
-                            const isTodayCol = d === todayIso;
+                        {visibleDates.map(d => {
+                          const { dayShort, ddmm } = formatShortDayHeader(d);
+                          const stats = getDayStats(d);
+                          const isTodayCol = d === todayIso;
+                          const sharedTitle = stats.sharedScenes
+                            .map(([, info]) => `${info.sceneName} (${info.techIds.length})`)
+                            .join(', ');
+                          const highThreshold = members.length > 0 ? Math.max(2, Math.ceil(members.length * 0.6)) : 999;
 
-                            if (!cell) {
+                          return (
+                            <th
+                              key={d}
+                              className={`squad-th-day ${isTodayCol ? 'is-today' : ''}`}
+                            >
+                              <div className="squad-th-day-label">
+                                <span>{dayShort} {ddmm}</span>
+                                {isTodayCol && <span className="squad-today-dot" title="Aujourd'hui" />}
+                              </div>
+                              <div className="squad-th-badges">
+                                <span className={`squad-count-pill ${stats.presentCount >= highThreshold ? 'is-high' : ''}`}>
+                                  {stats.presentCount}/{members.length}
+                                </span>
+                                {stats.sharedScenes.length > 0 && (
+                                  <span
+                                    className="squad-shared-pill"
+                                    title={`Même scène : ${sharedTitle}`}
+                                  >
+                                    📍{stats.maxSameScene}
+                                  </span>
+                                )}
+                              </div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map(member => {
+                        const workedInView = visibleDates.filter(d => matrixData.get(d)?.has(member.id)).length;
+                        return (
+                          <tr key={member.id}>
+                            <td className="squad-td-tech">
+                              <div className="squad-td-tech-inner">
+                                <span className="squad-tech-dot" style={{ background: member.color }} />
+                                <span className="squad-td-tech-name">{member.short}</span>
+                                <span className="squad-td-tech-days">{workedInView}j</span>
+                                <button
+                                  type="button"
+                                  className="squad-remove-tech-btn"
+                                  onClick={() => handleRemoveMember(member.id)}
+                                  title={`Retirer ${member.name}`}
+                                  aria-label={`Retirer ${member.name}`}
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </td>
+                            {visibleDates.map(d => {
+                              const cell = matrixData.get(d)?.get(member.id);
+                              const isTodayCol = d === todayIso;
+
+                              if (!cell) {
+                                return (
+                                  <td
+                                    key={d}
+                                    className={`squad-td-cell is-off ${isTodayCol ? 'is-today' : ''}`}
+                                  >
+                                    —
+                                  </td>
+                                );
+                              }
+
+                              const stats = getDayStats(d);
+                              const sameSceneCount = stats.sceneToTechs.get(cell.sceneKey)?.techIds.length || 1;
+                              const isSharedScene = sameSceneCount >= 2;
+                              const scColor = getSceneColor(cell.primaryScene);
+
                               return (
                                 <td
                                   key={d}
-                                  className={`squad-td-cell is-off ${isTodayCol ? 'is-today' : ''}`}
+                                  className={`squad-td-cell ${isTodayCol ? 'is-today' : ''}`}
+                                  onClick={() => setSelectedCell({ techId: member.id, date: d })}
                                 >
-                                  —
+                                  <button
+                                    type="button"
+                                    className={`squad-cell-pill ${isSharedScene ? 'is-shared' : 'is-single'}`}
+                                    style={{ '--cell-accent': scColor.accent } as React.CSSProperties}
+                                    title={`Cliquer pour voir le détail · ${member.name} (${cell.hours})`}
+                                  >
+                                    {isSharedScene && <span className="squad-pin-icon" aria-hidden="true">📍</span>}
+                                    <span className="squad-cell-scene-text">{cell.shortScene}</span>
+                                  </button>
                                 </td>
                               );
-                            }
-
-                            const stats = getDayStats(d);
-                            const sameSceneCount = stats.sceneToTechs.get(cell.sceneKey)?.techIds.length || 1;
-                            const isSharedScene = sameSceneCount >= 2;
-                            const scColor = getSceneColor(cell.primaryScene);
-
-                            return (
-                              <td
-                                key={d}
-                                className={`squad-td-cell ${isTodayCol ? 'is-today' : ''}`}
-                                onClick={() => setSelectedCell({ techId: member.id, date: d })}
-                              >
-                                <button
-                                  type="button"
-                                  className={`squad-cell-pill ${isSharedScene ? 'is-shared' : 'is-single'}`}
-                                  style={{ '--cell-accent': scColor.accent } as React.CSSProperties}
-                                  title={`Cliquer pour voir le détail · ${member.name} (${cell.hours})`}
-                                >
-                                  {isSharedScene && <span className="squad-pin-icon" aria-hidden="true">📍</span>}
-                                  <span className="squad-cell-scene-text">{cell.shortScene}</span>
-                                </button>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="squad-legend-bar">
+                <span>📍 Même scène le même jour</span>
+                <span aria-hidden="true">·</span>
+                <span>Touchez une case pour le détail complet</span>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Modal Détail au Clic sur une Scène */}
