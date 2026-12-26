@@ -11417,18 +11417,56 @@ nav.seg button[aria-selected="true"] {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
+@keyframes windAlertAmber {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.22), 0 0 8px rgba(245, 158, 11, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.34), 0 0 18px rgba(245, 158, 11, 0.58);
+  }
+}
+
+@keyframes windAlertRed {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28), 0 0 10px rgba(239, 68, 68, 0.28);
+    border-color: rgba(239, 68, 68, 0.72);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.42), 0 0 22px rgba(239, 68, 68, 0.78);
+    border-color: #ef4444;
+  }
+}
+
+@keyframes windNeedleGust {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
+}
+
 .dlp-wind-panel.is-wind-moderate {
   border-color: rgba(251, 191, 36, 0.48);
 }
 
-.dlp-wind-panel.is-wind-strong {
-  border-color: rgba(248, 113, 113, 0.6);
-  background: rgba(127, 29, 29, 0.18);
+.dlp-wind-panel.is-wind-warning {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: rgba(146, 64, 14, 0.18);
+  animation: windAlertAmber 1.9s ease-in-out infinite;
 }
 
-:root[data-theme="light"] .dlp-wind-panel.is-wind-strong {
-  background: #fef2f2;
+:root[data-theme="light"] .dlp-wind-panel.is-wind-warning {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+
+.dlp-wind-panel.is-wind-critical {
   border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.26);
+  animation: windAlertRed 1.25s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .dlp-wind-panel.is-wind-critical {
+  background: #fef2f2;
+  border-color: #dc2626;
 }
 
 .dlp-wind-metric {
@@ -11514,24 +11552,109 @@ nav.seg button[aria-selected="true"] {
   color: #fbbf24;
 }
 
-.dlp-wind-panel.is-wind-strong .dlp-wind-compass {
+.dlp-wind-panel.is-wind-warning .dlp-wind-compass {
+  color: #f59e0b;
+  transform-origin: center;
+  animation: windNeedleGust 1.8s ease-in-out infinite;
+}
+
+.dlp-wind-panel.is-wind-critical .dlp-wind-compass {
   color: #f87171;
+  transform-origin: center;
+  animation: windNeedleGust 0.9s ease-in-out infinite;
 }
 
 .is-wind-moderate {
   color: #fbbf24 !important;
 }
 
-.is-wind-strong {
-  color: #f87171 !important;
+.is-wind-warning {
+  color: #fbbf24 !important;
+  font-weight: 800;
 }
 
-:root[data-theme="light"] .is-wind-moderate {
+.is-wind-critical {
+  color: #f87171 !important;
+  font-weight: 900;
+}
+
+:root[data-theme="light"] .is-wind-moderate,
+:root[data-theme="light"] .is-wind-warning {
   color: #d97706 !important;
 }
 
-:root[data-theme="light"] .is-wind-strong {
+:root[data-theme="light"] .is-wind-critical {
   color: #dc2626 !important;
+}
+
+/* Top bar wind alert pills */
+.dlp-weather-top-wind.is-wind-warning,
+.dlp-weather-top-wind.is-wind-critical {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.dlp-weather-top-wind.is-wind-warning {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+  animation: windAlertAmber 1.9s ease-in-out infinite;
+}
+
+.dlp-weather-top-wind.is-wind-critical {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.8);
+  animation: windAlertRed 1.25s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .dlp-weather-top-wind.is-wind-warning {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+:root[data-theme="light"] .dlp-weather-top-wind.is-wind-critical {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
+/* Hourly cards approaching 50 km/h (warning) or exceeding 54 km/h (critical) */
+.dlp-hour-card.is-wind-card-warning {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: rgba(146, 64, 14, 0.16);
+  animation: windAlertAmber 1.9s ease-in-out infinite;
+}
+
+.dlp-hour-card.is-wind-card-critical {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.26);
+  animation: windAlertRed 1.25s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .dlp-hour-card.is-wind-card-warning {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+
+:root[data-theme="light"] .dlp-hour-card.is-wind-card-critical {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
+.dlp-hour-card.is-past:not(.is-selected).is-wind-card-warning,
+.dlp-hour-card.is-past:not(.is-selected).is-wind-card-critical {
+  animation: none;
+}
+
+.dlp-hour-card.is-selected.is-wind-card-warning {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55), 0 0 16px rgba(245, 158, 11, 0.45);
+}
+
+.dlp-hour-card.is-selected.is-wind-card-critical {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.65), 0 0 18px rgba(239, 68, 68, 0.58);
 }
 
 /* Hourly Cards with Constant / Gusts / Direction */
@@ -14114,9 +14237,60 @@ nav.seg button[aria-selected="true"] {
   color: #fcd34d;
 }
 
-.scene-map-wind-pill.is-wind-high {
-  border-color: rgba(239, 68, 68, 0.7);
-  color: #fca5a5;
+.scene-map-wind-pill.is-wind-warning {
+  background: rgba(146, 64, 14, 0.88);
+  border-color: rgba(245, 158, 11, 0.85);
+  color: #fde68a;
+  animation: windAlertAmber 1.9s ease-in-out infinite;
+}
+
+@keyframes windArrowPulse {
+  0%, 100% { opacity: 0.78; filter: drop-shadow(0 0 0 transparent); }
+  50% { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
+}
+
+.scene-map-wind-pill.is-wind-warning svg {
+  animation: windArrowPulse 1.8s ease-in-out infinite;
+}
+
+.scene-map-wind-pill.is-wind-critical {
+  background: rgba(127, 29, 29, 0.92);
+  border-color: #ef4444;
+  color: #fecaca;
+  animation: windAlertRed 1.25s ease-in-out infinite;
+}
+
+.scene-map-wind-pill.is-wind-critical svg {
+  animation: windArrowPulse 0.9s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .scene-map-wind-pill.is-wind-warning {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+:root[data-theme="light"] .scene-map-wind-pill.is-wind-critical {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlp-wind-panel.is-wind-warning,
+  .dlp-wind-panel.is-wind-critical,
+  .dlp-wind-panel.is-wind-warning .dlp-wind-compass,
+  .dlp-wind-panel.is-wind-critical .dlp-wind-compass,
+  .dlp-weather-top-wind.is-wind-warning,
+  .dlp-weather-top-wind.is-wind-critical,
+  .dlp-hour-card.is-wind-card-warning,
+  .dlp-hour-card.is-wind-card-critical,
+  .scene-map-wind-pill.is-wind-warning,
+  .scene-map-wind-pill.is-wind-critical,
+  .scene-map-wind-pill.is-wind-warning svg,
+  .scene-map-wind-pill.is-wind-critical svg {
+    animation: none !important;
+  }
 }
 
 .scene-map-recenter-btn {

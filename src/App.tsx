@@ -298,6 +298,8 @@ function DlpShowsPanel() {
   const displayedGusts = activeHour ? activeHour.windGusts : weather?.currentGusts ?? 0;
   const displayedDir = formatWindDirection(activeHour ? activeHour.windDirection : weather?.currentWindDir ?? 0);
   const displayedSeverity = getWindSeverity(displayedWind, displayedGusts);
+  const displayedConstantSeverity = getWindSeverity(displayedWind, displayedWind);
+  const dayMaxGustSeverity = weather ? getWindSeverity(weather.maxWindDay, weather.maxGustsDay) : 'calm';
 
   return (
     <div className="dlp-shows-view animate-fade-in" data-testid="panel-dlp-shows">
@@ -478,7 +480,9 @@ function DlpShowsPanel() {
                     >
                       <div className="dlp-wind-metric">
                         <span className="dlp-wind-label">Constant</span>
-                        <span className="dlp-wind-val">{displayedWind} <small>km/h</small></span>
+                        <span className={`dlp-wind-val is-wind-${displayedConstantSeverity}`}>
+                          {displayedWind} <small>km/h</small>
+                        </span>
                         {!activeHour && (
                           <span className="dlp-wind-sub">Max {weather.maxWindDay}</span>
                         )}
@@ -490,7 +494,9 @@ function DlpShowsPanel() {
                           {displayedGusts} <small>km/h</small>
                         </span>
                         {!activeHour && (
-                          <span className="dlp-wind-sub">Max {weather.maxGustsDay}</span>
+                          <span className={`dlp-wind-sub is-wind-${dayMaxGustSeverity}`}>
+                            Max {weather.maxGustsDay}
+                          </span>
                         )}
                       </div>
                       <div className="dlp-wind-divider" aria-hidden="true" />
@@ -527,11 +533,12 @@ function DlpShowsPanel() {
                         const isSelected = selectedHourStr === hItem.timeStr;
                         const hDir = formatWindDirection(hItem.windDirection);
                         const hSev = getWindSeverity(hItem.windSpeed, hItem.windGusts);
+                        const hConstSev = getWindSeverity(hItem.windSpeed, hItem.windSpeed);
                         return (
                           <button
                             key={hItem.timeStr}
                             type="button"
-                            className={`dlp-hour-card ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
+                            className={`dlp-hour-card is-wind-card-${hSev} ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
                             data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
                             aria-pressed={isSelected}
                             onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
@@ -549,7 +556,7 @@ function DlpShowsPanel() {
                               </span>
                             )}
                             <div className="dlp-hour-wind-block">
-                              <span className="dlp-hour-wind">{hItem.windSpeed} km/h</span>
+                              <span className={`dlp-hour-wind is-wind-${hConstSev}`}>{hItem.windSpeed} km/h</span>
                               <span className={`dlp-hour-gust is-wind-${hSev}`}>Raf. {hItem.windGusts}</span>
                               <span className="dlp-hour-dir">
                                 <WindArrowSvg blowDeg={hDir.blowDeg} size={10} />

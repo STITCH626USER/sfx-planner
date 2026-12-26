@@ -75,9 +75,13 @@ export function formatWindDirection(deg: number): {
   };
 }
 
-export function getWindSeverity(windSpeed: number, windGusts: number): 'calm' | 'moderate' | 'strong' {
-  if (windGusts >= 50 || windSpeed >= 35) return 'strong';
-  if (windGusts >= 35 || windSpeed >= 25) return 'moderate';
+export type WindSeverity = 'calm' | 'moderate' | 'warning' | 'critical';
+
+export function getWindSeverity(windSpeed: number, windGusts: number): WindSeverity {
+  const peak = Math.max(windSpeed, windGusts);
+  if (peak > 54) return 'critical';          // > 54 km/h : alerte rouge animée
+  if (peak >= 45) return 'warning';          // 45–54 km/h (approche 50 km/h) : alerte ambre animée
+  if (peak >= 35 || windSpeed >= 25) return 'moderate';
   return 'calm';
 }
 
