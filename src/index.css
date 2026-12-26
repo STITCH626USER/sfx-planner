@@ -16813,3 +16813,37 @@ nav.seg button[aria-selected="true"] {
 .dlp-hour-card {
   transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease, opacity 0.14s ease !important;
 }
+
+/* ==========================================================================
+   AMBIENT DISCREET FIREWORKS IN SHOWS & MÉTÉO HEADER BANNER
+   ========================================================================== */
+.dlp-view-header-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.dlp-view-header-row > *:not(.dlp-header-fireworks-canvas) {
+  position: relative;
+  z-index: 1;
+}
+
+.dlp-header-fireworks-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.78;
+}
+
+:root[data-theme="light"] .dlp-header-fireworks-canvas {
+  opacity: 0.42;
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlp-header-fireworks-canvas {
+    display: none;
+  }
+}

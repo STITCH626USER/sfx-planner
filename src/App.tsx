@@ -427,6 +427,164 @@ function matchShowToTodayScenes(
   return { primarySceneKey, records: combined };
 }
 
+const HEADER_PYRO_COLORS = ['#ffb020', '#fbbf24', '#38bdf8', '#fb7185', '#c084fc', '#34d399'];
+
+const ShowsHeaderFireworks = memo(function ShowsHeaderFireworks() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const parent = canvas?.parentElement;
+    if (!canvas || !parent) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let rafId: number | null = null;
+    let nextTimer: number | null = null;
+    let visible = true;
+    let disposed = false;
+
+    interface MiniSpark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      alpha: number;
+      decay: number;
+      size: number;
+      color: string;
+    }
+
+    const particles: MiniSpark[] = [];
+
+    const resize = () => {
+      const rect = parent.getBoundingClientRect();
+      width = Math.max(1, Math.round(rect.width));
+      height = Math.max(1, Math.round(rect.height));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const tick = () => {
+      if (disposed) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.025;
+        p.vx *= 0.97;
+        p.vy *= 0.97;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0.01) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha * 0.25;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+
+      if (particles.length > 0 && visible && !document.hidden) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+        if (particles.length === 0 || !visible || document.hidden) {
+          ctx.clearRect(0, 0, width, height);
+        }
+      }
+    };
+
+    const spawnBurst = () => {
+      if (disposed || !visible || document.hidden || width < 80 || height < 24) return;
+      const cx = width * (0.35 + Math.random() * 0.53);
+      const cy = height * (0.22 + Math.random() * 0.46);
+      const color = HEADER_PYRO_COLORS[Math.floor(Math.random() * HEADER_PYRO_COLORS.length)];
+      const count = 18 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
+        const speed = 0.55 + Math.random() * 1.35;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.15,
+          alpha: 0.9,
+          decay: 0.015 + Math.random() * 0.012,
+          size: 0.9 + Math.random() * 1.0,
+          color,
+        });
+      }
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const scheduleNext = (delayMs: number) => {
+      if (disposed) return;
+      if (nextTimer !== null) window.clearTimeout(nextTimer);
+      nextTimer = window.setTimeout(() => {
+        spawnBurst();
+        scheduleNext(2800 + Math.random() * 1800);
+      }, delayMs);
+    };
+
+    resize();
+    scheduleNext(700);
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(parent);
+
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          visible = entries.some(e => e.isIntersecting);
+          if (!visible && rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        })
+      : null;
+    io?.observe(parent);
+
+    const onVisibility = () => {
+      if (document.hidden && rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      disposed = true;
+      if (nextTimer !== null) window.clearTimeout(nextTimer);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="dlp-header-fireworks-canvas" aria-hidden="true" />;
+});
+
 const DlpShowsPanel = memo(function DlpShowsPanel({
   records,
   onJumpToScene,
@@ -632,6 +790,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
       {/* Hero Header Card */}
       <div className="dlp-view-card">
         <div className="dlp-view-header-row">
+          <ShowsHeaderFireworks />
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <div
               style={{
@@ -1823,6 +1982,32 @@ export default function App() {
   }, [records, dailyDate]);
 
   useEscapeKey(showResetConfirm, () => setShowResetConfirm(false));
+
+  // Silent idle prefetch for lazy chunks (Map, Calendar, PDF) on normal connections
+  useEffect(() => {
+    const conn = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+      return;
+    }
+    const prefetch = () => {
+      if (document.hidden) return;
+      void import('./SceneMapModal').catch(() => {});
+      void import('./EmployeeCalendarView').catch(() => {});
+      void import('./lib/exportPdf').catch(() => {});
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, { timeout: 4500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEscapeKey(showLegalMentions, () => setShowLegalMentions(false));
   useHistoryBack(showResetConfirm, () => setShowResetConfirm(false));
   useHistoryBack(showLegalMentions, () => setShowLegalMentions(false));
