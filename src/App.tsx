@@ -205,7 +205,7 @@ function WindGustSparkline({
       <div className="dlp-sparkline-head">
         <span className="dlp-sparkline-title">Tendance rafales (30 min)</span>
         <div className="dlp-sparkline-legend">
-          <span className="dlp-sparkline-leg is-54">— Limite 54 km/h</span>
+          <span className="dlp-sparkline-leg is-54">— 54 km/h</span>
         </div>
       </div>
 
