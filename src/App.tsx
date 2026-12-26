@@ -100,6 +100,11 @@ function timePillClass(time: string, scene: string, isFO?: boolean): string {
   return 'time-pill';
 }
 
+function getDisplayedSceneTime(rec: PlanningRecord & { shiftTime?: string; isFOVirtual?: boolean }): string {
+  const isFO = isTrainingScene(rec.scene) || Boolean(rec.isFOVirtual);
+  return isFO && rec.shiftTime ? rec.shiftTime : rec.time;
+}
+
 function ConsoleClock({ onClick, isActive }: { onClick: () => void; isActive?: boolean }) {
   const [timeStr, setTimeStr] = useState(() => {
     const d = new Date();
@@ -2993,15 +2998,17 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
     return dayRecs
       .filter(r => r.scene === openScene.scene)
       .sort((a, b) => {
-        const rangeA = parseRange(a.time);
-        const rangeB = parseRange(b.time);
+        const timeA = getDisplayedSceneTime(a);
+        const timeB = getDisplayedSceneTime(b);
+        const rangeA = parseRange(timeA);
+        const rangeB = parseRange(timeB);
         const startA = rangeA ? rangeA.start : 9999;
         const startB = rangeB ? rangeB.start : 9999;
 
         const isNightA = startA >= 18 * 60;
         const isNightB = startB >= 18 * 60;
-        const isMaintA = !isNightA && isCascadeMaintenanceShift(openScene.scene, (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time);
-        const isMaintB = !isNightB && isCascadeMaintenanceShift(openScene.scene, (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time);
+        const isMaintA = !isNightA && isCascadeMaintenanceShift(openScene.scene, timeA);
+        const isMaintB = !isNightB && isCascadeMaintenanceShift(openScene.scene, timeB);
 
         const tierA = isNightA ? 2 : (isMaintA ? 0 : 1);
         const tierB = isNightB ? 2 : (isMaintB ? 0 : 1);
@@ -3010,10 +3017,7 @@ function EmployeeDetail({ name, records, allRecords, onBack }: {
           return tierA - tierB;
         }
 
-        const timeDiff = compareShiftTimes(
-          (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
-          (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
-        );
+        const timeDiff = compareShiftTimes(timeA, timeB);
         if (timeDiff !== 0) {
           return timeDiff;
         }
@@ -3773,19 +3777,17 @@ function SceneDetail({
             <div className="modern-scene-card" data-testid="list-team">
               {(() => {
                 const sortedTeam = [...team].sort((a, b) => {
-                  const tier = (r: PlanningRecord) => {
-                    const tStr = (r as PlanningRecord & { shiftTime?: string }).shiftTime || r.time;
-                    const rng = parseRange(r.time);
+                  const timeA = getDisplayedSceneTime(a);
+                  const timeB = getDisplayedSceneTime(b);
+                  const tier = (tStr: string) => {
+                    const rng = parseRange(tStr);
                     if (rng && rng.start >= 18 * 60) return 2;
                     if (isCascadeMaintenanceShift(scene, tStr)) return 0;
                     return 1;
                   };
-                  const tierDiff = tier(a) - tier(b);
+                  const tierDiff = tier(timeA) - tier(timeB);
                   if (tierDiff !== 0) return tierDiff;
-                  const timeDiff = compareShiftTimes(
-                    (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
-                    (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
-                  );
+                  const timeDiff = compareShiftTimes(timeA, timeB);
                   if (timeDiff !== 0) return timeDiff;
                   return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
                 });
@@ -3795,16 +3797,16 @@ function SceneDetail({
                   const originalScene = (rec as any).originalScene;
                   const isFO = isTrainingScene(rec.scene) || isFOVirtual;
 
-                  const range = parseRange(rec.time);
+                  const displayedTime = getDisplayedSceneTime(rec);
+                  const prevDisplayedTime = rIdx > 0 ? getDisplayedSceneTime(sortedTeam[rIdx - 1]) : '';
+                  const range = parseRange(displayedTime);
                   const isNight = range ? range.start >= 18 * 60 : false;
-                  const prevRange = rIdx > 0 ? parseRange(sortedTeam[rIdx - 1].time) : null;
+                  const prevRange = rIdx > 0 ? parseRange(prevDisplayedTime) : null;
                   const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
                   const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
-                  const shiftOrTime = (rec as PlanningRecord & { shiftTime?: string }).shiftTime || rec.time;
-                  const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
-                  const prevShiftOrTime = rIdx > 0 ? ((sortedTeam[rIdx - 1] as PlanningRecord & { shiftTime?: string }).shiftTime || sortedTeam[rIdx - 1].time) : '';
-                  const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
+                  const isMaint = !isNight && isCascadeMaintenanceShift(scene, displayedTime);
+                  const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevDisplayedTime);
                   const showMaintHeader = isMaint && !prevIsMaint;
                   const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
                   const isNewShiftGroup =
@@ -3812,7 +3814,7 @@ function SceneDetail({
                     !showMaintHeader &&
                     !showAfterMaintShowHeader &&
                     !showNightHeader &&
-                    compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
+                    compareShiftTimes(prevDisplayedTime, displayedTime) !== 0;
 
                   const targetEmp = (rec as any).originalEmployeeName || rec.employee;
                   const isMe = isSameEmployee(targetEmp, myProfile);
@@ -4329,15 +4331,17 @@ function DailyPanel({
     // 3. Name alphabetical
     for (const [groupName, teamList] of groups.entries()) {
       teamList.sort((a, b) => {
-        const rangeA = parseRange(a.time);
-        const rangeB = parseRange(b.time);
+        const timeA = getDisplayedSceneTime(a);
+        const timeB = getDisplayedSceneTime(b);
+        const rangeA = parseRange(timeA);
+        const rangeB = parseRange(timeB);
         const startA = rangeA ? rangeA.start : 9999;
         const startB = rangeB ? rangeB.start : 9999;
 
         const isNightA = startA >= 18 * 60;
         const isNightB = startB >= 18 * 60;
-        const isMaintA = !isNightA && isCascadeMaintenanceShift(groupName, (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time);
-        const isMaintB = !isNightB && isCascadeMaintenanceShift(groupName, (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time);
+        const isMaintA = !isNightA && isCascadeMaintenanceShift(groupName, timeA);
+        const isMaintB = !isNightB && isCascadeMaintenanceShift(groupName, timeB);
 
         const tierA = isNightA ? 2 : (isMaintA ? 0 : 1);
         const tierB = isNightB ? 2 : (isMaintB ? 0 : 1);
@@ -4346,10 +4350,7 @@ function DailyPanel({
           return tierA - tierB;
         }
 
-        const timeDiff = compareShiftTimes(
-          (a as PlanningRecord & { shiftTime?: string }).shiftTime || a.time,
-          (b as PlanningRecord & { shiftTime?: string }).shiftTime || b.time
-        );
+        const timeDiff = compareShiftTimes(timeA, timeB);
         if (timeDiff !== 0) {
           return timeDiff;
         }
@@ -5062,16 +5063,16 @@ function DailyPanel({
                             const originalScene = extRec.originalScene;
                             const isFO = isTrainingScene(rec.scene) || isFOVirtual;
 
-                            const range = parseRange(rec.time);
+                            const displayedTime = getDisplayedSceneTime(rec);
+                            const prevDisplayedTime = rIdx > 0 ? getDisplayedSceneTime(sceneRecords[rIdx - 1]) : '';
+                            const range = parseRange(displayedTime);
                             const isNight = range ? range.start >= 18 * 60 : false;
-                            const prevRange = rIdx > 0 ? parseRange(sceneRecords[rIdx - 1].time) : null;
+                            const prevRange = rIdx > 0 ? parseRange(prevDisplayedTime) : null;
                             const prevIsNight = prevRange ? prevRange.start >= 18 * 60 : false;
                             const showNightHeader = isNight && !prevIsNight && rIdx > 0;
 
-                            const shiftOrTime = rec.shiftTime || rec.time;
-                            const isMaint = !isNight && isCascadeMaintenanceShift(scene, shiftOrTime);
-                            const prevShiftOrTime = rIdx > 0 ? (sceneRecords[rIdx - 1].shiftTime || sceneRecords[rIdx - 1].time) : '';
-                            const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevShiftOrTime);
+                            const isMaint = !isNight && isCascadeMaintenanceShift(scene, displayedTime);
+                            const prevIsMaint = rIdx > 0 && !prevIsNight && isCascadeMaintenanceShift(scene, prevDisplayedTime);
                             const showMaintHeader = isMaint && !prevIsMaint;
                             const showAfterMaintShowHeader = !isMaint && prevIsMaint && !showNightHeader;
                             const isNewShiftGroup =
@@ -5079,7 +5080,7 @@ function DailyPanel({
                               !showMaintHeader &&
                               !showAfterMaintShowHeader &&
                               !showNightHeader &&
-                              compareShiftTimes(prevShiftOrTime, shiftOrTime) !== 0;
+                              compareShiftTimes(prevDisplayedTime, displayedTime) !== 0;
 
                             const rawEmp = extRec.originalEmployeeName || rec.employee;
                             const isMatch = isSearching && searchMatchingEmployees.has(rawEmp);
