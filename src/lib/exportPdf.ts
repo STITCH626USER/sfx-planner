@@ -144,7 +144,7 @@ function getLogoDataUrl(): Promise<string|null> {
   return logoPromise = (async () => {
     try {
       const base = (typeof window!=='undefined'&&(window as unknown as {__BASE_URL__:string}).__BASE_URL__)||((import.meta as unknown as {env:{BASE_URL?:string}}).env?.BASE_URL??'/');
-      const res = await fetch(`${base}sfx-dragon-logo.jpg?v=2`);
+      const res = await fetch(`${base}sfx-dragon-logo.jpg?v=4`);
       if (!res.ok) return null;
       const blob = await res.blob();
       const objUrl = URL.createObjectURL(blob);
