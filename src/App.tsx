@@ -1348,6 +1348,7 @@ export default function App() {
   const logoTapTimerRef = useRef<number | null>(null);
   const [previousTab, setPreviousTab] = useState<Tab>('daily');
   const [jumpSceneReq, setJumpSceneReq] = useState<{ scene: string; seq: number } | null>(null);
+  const [homeSeq, setHomeSeq] = useState(0);
   const [readability, updateReadability, resetReadability] = useReadability();
   const [showReadability, setShowReadability] = useState(false);
 
@@ -2078,6 +2079,28 @@ export default function App() {
             <div className="app-title-wrap" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(true); }} style={{ cursor: 'pointer' }}>
               <div className="app-title">SFX Planner</div>
             </div>
+            <button
+              type="button"
+              className="btn-header-home"
+              onClick={() => {
+                const dates = Array.from(new Set(records.map(r => r.date).filter(Boolean))).sort();
+                const targetDate = resolveDefaultDate(dates);
+                if (targetDate) setDailyDate(targetDate);
+                setTab('daily');
+                setShowSourcesDrawer(false);
+                setShowReadability(false);
+                setJumpSceneReq(null);
+                setHomeSeq(s => s + 1);
+                if (typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              title="Revenir à la Vue globale d'aujourd'hui"
+              aria-label="Accueil (Vue globale aujourd'hui)"
+              data-testid="btn-home"
+            >
+              <IconHome />
+            </button>
           </div>
 
           <div className="app-header-actions">
@@ -2320,7 +2343,7 @@ export default function App() {
           ) : tab === 'recherche' ? (
             <RecherchePanel records={records} activeDate={dailyDate} />
           ) : (
-            <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} jumpSceneReq={jumpSceneReq} />
+            <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} jumpSceneReq={jumpSceneReq} homeSeq={homeSeq} />
           )}
         </div>
 
@@ -3971,11 +3994,13 @@ function DailyPanel({
   date,
   onDateChange: _onDateChange,
   jumpSceneReq,
+  homeSeq,
 }: {
   records: PlanningRecord[];
   date: string;
   onDateChange: (d: string) => void;
   jumpSceneReq?: { scene: string; seq: number } | null;
+  homeSeq?: number;
 }) {
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
   const scrollPos = useRef(0);
@@ -3991,6 +4016,15 @@ function DailyPanel({
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [onlyActiveNow, setOnlyActiveNow] = useState(false);
   const [myProfile] = useMyProfile();
+
+  useEffect(() => {
+    if (!homeSeq) return;
+    setSelectedEmployee(null);
+    setShowExport(false);
+    setDailySearch('');
+    setSearchExpanded(false);
+    setOnlyActiveNow(false);
+  }, [homeSeq]);
 
   useEffect(() => {
     if (!jumpSceneReq) return;
@@ -5336,6 +5370,15 @@ function IconMoon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
+function IconHome() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
     </svg>
   );
 }

@@ -13776,3 +13776,59 @@ nav.seg button[aria-selected="true"] {
 .recherche-panel-container {
   padding-top: 6px !important;
 }
+
+/* Header Home button (returns to Vue globale on today's date) */
+.btn-header-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.btn-header-home:hover,
+.btn-header-home:active {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+:root[data-theme="light"] .btn-header-home {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .btn-header-home:hover,
+:root[data-theme="light"] .btn-header-home:active {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+@media (max-width: 1023px) {
+  .app-header-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .app-header-left .app-title-wrap {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 1024px) {
+  .btn-header-home {
+    width: 32px;
+    height: 32px;
+  }
+}
