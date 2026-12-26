@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap');
+/* Typography loaded via <link> preconnect in index.html — Proposition 3: Outfit + Plus Jakarta Sans */
 
 /* SFX Planner — grandMA3 / DIN 1451 Show Control Aesthetic.
    A-to-Z complete interface redesign. Modern mobile-first layout. */
@@ -70,12 +70,12 @@
   --pad: 16px;
   --tap: 42px;
 
-  /* Premium Physics & Font mappings — grandMA3 DIN 1451 Aesthetic */
-  --font-display: 'Barlow Semi Condensed', ui-sans-serif, system-ui, sans-serif;
-  --font-body: 'Barlow', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Barlow', 'Barlow Semi Condensed', ui-sans-serif, system-ui, sans-serif;
-  --font-time: 'Barlow Semi Condensed', sans-serif;
-  --font-name: 'Barlow Semi Condensed', sans-serif;
+  /* Typography — Proposition 3: Outfit + Plus Jakarta Sans */
+  --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-time: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-name: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --spring-physics: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring-transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -15796,4 +15796,32 @@ nav.seg button[aria-selected="true"] {
 
 :root[data-theme="light"] .dlp-team-date-btn:hover {
   background: #fde68a;
+}
+
+/* Proposition 3 — Outfit + Plus Jakarta Sans typographic refinements */
+.time-pill,
+.ma3-clock-time,
+.modern-scene-amplitude,
+.modern-presence-count,
+.modern-date-num,
+.tc-ruler-range,
+.tc-playhead-pill,
+.dlp-time-badge,
+.dlp-wind-val,
+.dlp-wind-val-dir,
+.dlp-hour-time,
+.dlp-hour-temp,
+.dlp-hour-wind,
+.dlp-hour-gust,
+.dlp-weather-temp-badge,
+.dlp-show-tech-time,
+.cal-day-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+.modern-daily-date,
+.modern-scene-name,
+.dlp-show-name {
+  letter-spacing: -0.02em;
 }

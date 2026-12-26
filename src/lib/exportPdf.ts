@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PlanningRecord } from './parsePdf';
-import { isTrainingScene, getSceneColor, timesMatch, prettyName, dayInitials, cleanSceneName, formatDisplaySceneName, isCascadeMaintenanceShift, compareShiftTimes, parseRange, cleanRoleLabel } from './utils';
+import { isTrainingScene, getSceneColor, timesMatch, prettyName, splitPrettyName, dayInitials, cleanSceneName, formatDisplaySceneName, isCascadeMaintenanceShift, compareShiftTimes, parseRange, cleanRoleLabel } from './utils';
 
 /* ─── Design Tokens (matches app CSS) ─── */
 const AMBER2:  [number,number,number] = [232, 130, 30];
@@ -101,7 +101,7 @@ function applyPageNumbers(doc: jsPDF, marginX: number): void {
   const fy = pageH - 9.0;
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
-    doc.setFont('helvetica', 'normal');
+    setPdfFont(doc, 'body', 'normal');
     doc.setFontSize(6.2);
     doc.setTextColor(120, 130, 146);
     doc.text(`· Page ${p}/${totalPages}`, marginX + 18.5, fy + 2.5);
@@ -179,6 +179,91 @@ function getLogoDataUrl(): Promise<string|null> {
   })();
 }
 
+/* ─── Embedded Proposition 3 Fonts (Outfit + Plus Jakarta Sans) ─── */
+interface PdfFontData {
+  outfitSemiBold: string;
+  outfitBold: string;
+  jakartaRegular: string;
+  jakartaBold: string;
+  jakartaItalic: string;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode.apply(null, Array.from(chunk));
+  }
+  return btoa(binary);
+}
+
+let pdfFontsPromise: Promise<PdfFontData | null> | null = null;
+function loadPdfFonts(): Promise<PdfFontData | null> {
+  if (pdfFontsPromise) return pdfFontsPromise;
+  return (pdfFontsPromise = (async () => {
+    try {
+      const base =
+        (typeof window !== 'undefined' && (window as unknown as { __BASE_URL__: string }).__BASE_URL__) ||
+        ((import.meta as unknown as { env: { BASE_URL?: string } }).env?.BASE_URL ?? '/');
+      const fetchFont = async (filename: string) => {
+        const res = await fetch(`${base}fonts/${filename}`);
+        if (!res.ok) throw new Error(`Font fetch failed: ${filename}`);
+        return arrayBufferToBase64(await res.arrayBuffer());
+      };
+      const [outfitSemiBold, outfitBold, jakartaRegular, jakartaBold, jakartaItalic] = await Promise.all([
+        fetchFont('Outfit-SemiBold.ttf'),
+        fetchFont('Outfit-Bold.ttf'),
+        fetchFont('PlusJakartaSans-Regular.ttf'),
+        fetchFont('PlusJakartaSans-Bold.ttf'),
+        fetchFont('PlusJakartaSans-Italic.ttf'),
+      ]);
+      return { outfitSemiBold, outfitBold, jakartaRegular, jakartaBold, jakartaItalic };
+    } catch {
+      pdfFontsPromise = null;
+      return null;
+    }
+  })());
+}
+
+async function registerPdfFonts(doc: jsPDF): Promise<void> {
+  const fonts = await loadPdfFonts();
+  if (!fonts) return;
+  try {
+    doc.addFileToVFS('Outfit-SemiBold.ttf', fonts.outfitSemiBold);
+    doc.addFont('Outfit-SemiBold.ttf', 'Outfit', 'normal');
+    doc.addFileToVFS('Outfit-Bold.ttf', fonts.outfitBold);
+    doc.addFont('Outfit-Bold.ttf', 'Outfit', 'bold');
+    doc.addFileToVFS('PlusJakartaSans-Regular.ttf', fonts.jakartaRegular);
+    doc.addFont('PlusJakartaSans-Regular.ttf', 'PlusJakartaSans', 'normal');
+    doc.addFileToVFS('PlusJakartaSans-Bold.ttf', fonts.jakartaBold);
+    doc.addFont('PlusJakartaSans-Bold.ttf', 'PlusJakartaSans', 'bold');
+    doc.addFileToVFS('PlusJakartaSans-Italic.ttf', fonts.jakartaItalic);
+    doc.addFont('PlusJakartaSans-Italic.ttf', 'PlusJakartaSans', 'italic');
+    (doc as unknown as { __sfxCustomFonts?: boolean }).__sfxCustomFonts = true;
+    doc.setFont('PlusJakartaSans', 'normal');
+  } catch {
+    (doc as unknown as { __sfxCustomFonts?: boolean }).__sfxCustomFonts = false;
+  }
+}
+
+function setPdfFont(
+  doc: jsPDF,
+  family: 'display' | 'body',
+  style: 'normal' | 'bold' | 'italic' = 'normal'
+): void {
+  if ((doc as unknown as { __sfxCustomFonts?: boolean }).__sfxCustomFonts) {
+    if (family === 'display') {
+      doc.setFont('Outfit', style === 'bold' ? 'bold' : 'normal');
+    } else {
+      doc.setFont('PlusJakartaSans', style);
+    }
+  } else {
+    doc.setFont('helvetica', style);
+  }
+}
+
 /* ─── Premium Header (Clean SFX Planner Console Bar) ─── */
 function drawPremiumHeader(doc: jsPDF, pageW: number, marginX: number, y: number,
   title: string, subtitle: string, logo: string|null, rightLabel = 'SFX PLANNER', statsBadge?: string): number {
@@ -207,13 +292,13 @@ function drawPremiumHeader(doc: jsPDF, pageW: number, marginX: number, y: number
   }
 
   // Title (Technician name in uppercase, dark ink)
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(13.5);
   doc.setTextColor(15, 23, 42); // Slate-900
   doc.text(cleanText(title).toUpperCase(), tx, y + 8.2);
 
   // Subtitle (Period readout)
-  doc.setFont('helvetica', 'normal');
+  setPdfFont(doc, 'body', 'normal');
   doc.setFontSize(8.2);
   doc.setTextColor(71, 85, 105); // Slate-600
   const cleanSub = cleanText(subtitle).replace(/\s*-\s*/, ' — ');
@@ -221,7 +306,7 @@ function drawPremiumHeader(doc: jsPDF, pageW: number, marginX: number, y: number
 
   // Stats badge (clean readout in light warm pill)
   if (statsBadge) {
-    doc.setFont('helvetica', 'bold');
+    setPdfFont(doc, 'display', 'bold');
     doc.setFontSize(7.5);
     const badgeW = doc.getTextWidth(statsBadge) + 8;
     const bx = pageW - marginX - 36 - badgeW;
@@ -236,7 +321,7 @@ function drawPremiumHeader(doc: jsPDF, pageW: number, marginX: number, y: number
 
   // Right label
   const rightX = pageW - marginX - 5;
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...AMBER2);
   doc.text(rightLabel, rightX, y + 11.0, { align: 'right' });
@@ -253,19 +338,19 @@ function drawPremiumFooter(doc: jsPDF, pageW: number, pageH: number, marginX: nu
   doc.line(marginX, fy - 2, pageW - marginX, fy - 2);
 
   // Left status
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(6.5);
   doc.setTextColor(100, 116, 139);
   doc.text("SFX PLANNER", marginX + 1, fy + 2.5);
 
   // Center UKG warning (exact text matching permanent bottom popup, ASCII safe)
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'body', 'bold');
   doc.setFontSize(6.5);
   doc.setTextColor(...AMBER2);
   doc.text("Contrôle obligatoire sur UKG personnel. Se rapprocher de la coordination pour les formations.", pageW / 2, fy + 2.5, { align: 'center' });
 
   // Right date (no "Document officiel" per user request)
-  doc.setFont('helvetica', 'normal');
+  setPdfFont(doc, 'body', 'normal');
   doc.setFontSize(6.2);
   doc.setTextColor(148, 163, 184);
   const now = new Date();
@@ -278,7 +363,7 @@ function drawAvatar(doc: jsPDF, x: number, y: number, name: string, color: [numb
   const cx = x + size/2; const cy = y + size/2;
   doc.setFillColor(...color); doc.circle(cx, cy, size/2, 'F');
   // Dark overlay for text contrast
-  doc.setTextColor(...WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(size*1.4);
+  doc.setTextColor(...WHITE); setPdfFont(doc, 'display', 'bold'); doc.setFontSize(size*1.4);
   doc.text(initials(name), cx, cy, {align:'center', baseline:'middle'});
 }
 
@@ -305,7 +390,7 @@ function drawMaintenanceSectionHeader(
 ) {
   const barH = compact ? 3.8 : 4.2;
   const label = count && count > 1 ? `MAINTENANCE (${count})` : 'MAINTENANCE';
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(compact ? 4.6 : 5.0);
   const textW = doc.getTextWidth(label);
   const badgeW = textW + (compact ? 4.2 : 4.8);
@@ -360,7 +445,7 @@ function drawNightSectionHeader(
 ) {
   const barH = compact ? 3.8 : 4.2;
   const label = count && count > 1 ? `ÉQUIPE DE NUIT (${count})` : 'ÉQUIPE DE NUIT';
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(compact ? 4.6 : 5.0);
   const textW = doc.getTextWidth(label);
   const badgeW = textW + (compact ? 6.2 : 6.8);
@@ -503,7 +588,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
 
   // Right count badge inside header
   const countStr = `${sortedRows.length}`;
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(6.5);
   const countW = Math.max(5.2, doc.getTextWidth(countStr) + 3.2);
   const countH = 4.4;
@@ -515,7 +600,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
   doc.text(countStr, countX + countW / 2, countY + 3.1, { align: 'center' });
 
   // Scene title
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setTextColor(sc.rgbText[0], sc.rgbText[1], sc.rgbText[2]);
   let snSize = 8.0;
   doc.setFontSize(snSize);
@@ -531,7 +616,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
   doc.text(sn, dotX + 2.6, y + headerH * 0.67);
   if (amplitude) {
     const snEnd = dotX + 2.6 + doc.getTextWidth(sn);
-    doc.setFont('helvetica', 'normal');
+    setPdfFont(doc, 'body', 'normal');
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
     const ampStr = `  ·  ${amplitude}`;
@@ -543,7 +628,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
   // Rows
   let ry = y + headerH + padTop;
   if (sortedRows.length === 0) {
-    doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...MUTED);
+    setPdfFont(doc, 'body', 'italic'); doc.setFontSize(7); doc.setTextColor(...MUTED);
     doc.text('Aucun technicien', cardX + padX + 2, ry + rowH * 0.62);
   } else {
     let maintSectionStarted = false;
@@ -609,7 +694,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
 
       // Time pill on far right
       const timeStr = (row.time || '').replace(/\s*-\s*/, ' - ');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.6);
+      setPdfFont(doc, 'body', 'bold'); doc.setFontSize(6.4);
       const tw = doc.getTextWidth(timeStr) + 3.8;
       const th = 3.9;
       const px = cardX + cardW - padX - tw;
@@ -630,7 +715,7 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
       let roleRightEdge = px - 1.4;
       const cleanRole = cleanRoleLabel(row.role || '');
       if (cleanRole && cleanRole.toLowerCase() !== 'tech') {
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'body', 'bold');
         doc.setFontSize(5.5);
         const rw = doc.getTextWidth(cleanRole) + 3.0;
         const rh = 3.6;
@@ -646,23 +731,53 @@ function drawSceneCard(doc: jsPDF, x: number, y: number, w: number,
         roleRightEdge = rxRole - 1.4;
       }
 
-      // Technician Name (bold surname / clear typography)
+      // Technician Name (bold surname / regular slate first name — Proposition 3 hierarchy)
       const maxNameW = Math.max(18, roleRightEdge - nameX);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.2);
-      doc.setTextColor(...INK);
-      let dispName = row.name;
-      if (doc.getTextWidth(dispName) > maxNameW) {
-        while (dispName.length > 0 && doc.getTextWidth(dispName + '…') > maxNameW) {
-          dispName = dispName.slice(0, -1);
+      const nameSize = 7.0;
+      doc.setFontSize(nameSize);
+      const { last: lastNm, first: firstNm } = splitPrettyName(row.name);
+      if (lastNm && firstNm) {
+        setPdfFont(doc, 'body', 'bold');
+        const lastWithSpace = `${lastNm} `;
+        const lastW = doc.getTextWidth(lastWithSpace);
+        if (lastW >= maxNameW - 3) {
+          let truncLast = lastNm;
+          while (truncLast.length > 0 && doc.getTextWidth(truncLast + '…') > maxNameW) {
+            truncLast = truncLast.slice(0, -1);
+          }
+          doc.setTextColor(...INK);
+          doc.text(truncLast.trim() + '…', nameX, mainRowCenterY + 0.9);
+        } else {
+          doc.setTextColor(...INK);
+          doc.text(lastNm, nameX, mainRowCenterY + 0.9);
+          setPdfFont(doc, 'body', 'normal');
+          doc.setTextColor(71, 85, 105);
+          const availFirstW = maxNameW - lastW;
+          let dispFirst = firstNm;
+          if (doc.getTextWidth(dispFirst) > availFirstW) {
+            while (dispFirst.length > 0 && doc.getTextWidth(dispFirst + '…') > availFirstW) {
+              dispFirst = dispFirst.slice(0, -1);
+            }
+            dispFirst = dispFirst.trim() + '…';
+          }
+          doc.text(dispFirst, nameX + lastW, mainRowCenterY + 0.9);
         }
-        dispName = dispName.trim() + '…';
+      } else {
+        setPdfFont(doc, 'body', 'bold');
+        doc.setTextColor(...INK);
+        let dispName = row.name;
+        if (doc.getTextWidth(dispName) > maxNameW) {
+          while (dispName.length > 0 && doc.getTextWidth(dispName + '…') > maxNameW) {
+            dispName = dispName.slice(0, -1);
+          }
+          dispName = dispName.trim() + '…';
+        }
+        doc.text(dispName, nameX, mainRowCenterY + 0.9);
       }
-      doc.text(dispName, nameX, mainRowCenterY + 0.9);
 
       // Subtext (e.g. Formation details or full shift amplitude)
       if (row.subtext) {
-        doc.setFont('helvetica', 'normal');
+        setPdfFont(doc, 'body', 'normal');
         doc.setFontSize(5.4);
         doc.setTextColor(100, 116, 139);
         const maxSubW = cardW - (nameX - cardX) - padX;
@@ -773,6 +888,7 @@ export async function generateAndSave(opts: {
   const logo = await getLogoDataUrl();
   // Always landscape — better for columns
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  await registerPdfFonts(doc);
   if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -976,6 +1092,7 @@ async function generateIndivPdf(opts: {
 }): Promise<void> {
   const logo = await getLogoDataUrl();
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  await registerPdfFonts(doc);
   if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -1293,7 +1410,7 @@ async function generateIndivPdf(opts: {
       doc.setLineWidth(0.28);
       doc.roundedRect(groupStartX, startY, groupW, weekBannerH, 1.5, 1.5, 'FD');
 
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'display', 'bold');
       doc.setFontSize(groupCols >= 2 ? 6.8 : 6.3);
       doc.setTextColor(...(bannerSc ? bannerSc.rgbText : [30, 41, 59] as [number, number, number]));
 
@@ -1434,7 +1551,7 @@ function drawIndivDayBlock(
   doc.rect(px, py + capH - 1.4, pictoW, 1.4, 'F');
 
   const cx = px + pictoW / 2;
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(isCompactCard ? 4.1 : 4.6);
   if (isOff) {
     doc.setTextColor(100, 116, 139);
@@ -1443,12 +1560,12 @@ function drawIndivDayBlock(
   }
   doc.text(dayName, cx, py + (isCompactCard ? 2.4 : 3.1), { align: 'center' });
 
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(isCompactCard ? 8.2 : 10.2);
   doc.setTextColor(isOff ? 148 : 15, isOff ? 163 : 23, isOff ? 184 : 42);
   doc.text(dayNum, cx, py + (isCompactCard ? 7.6 : 10.6), { align: 'center' });
 
-  doc.setFont('helvetica', 'bold');
+  setPdfFont(doc, 'display', 'bold');
   doc.setFontSize(isCompactCard ? 3.4 : 3.9);
   doc.setTextColor(100, 116, 139);
   doc.text(monthName, cx, py + (isCompactCard ? 10.2 : 14.5), { align: 'center' });
@@ -1458,7 +1575,7 @@ function drawIndivDayBlock(
 
   if (isOff) {
     const isScene = Boolean(themeColorName);
-    doc.setFont('helvetica', 'italic');
+    setPdfFont(doc, 'body', 'italic');
     doc.setFontSize(isCompactCard ? 6.6 : 7.2);
     doc.setTextColor(148, 163, 184);
     doc.text(isScene ? 'Relâche / Aucun service' : 'Repos / Congé', rx, y + h / 2 + 1.0);
@@ -1471,7 +1588,7 @@ function drawIndivDayBlock(
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.2);
     doc.roundedRect(pillX, pillY, pillW, pillH, 1.0, 1.0, 'FD');
-    doc.setFont('helvetica', 'bold');
+    setPdfFont(doc, 'body', 'bold');
     doc.setFontSize(5.8);
     doc.setTextColor(148, 163, 184);
     doc.text(isScene ? '—' : 'OFF', pillX + pillW / 2, pillY + pillH * 0.70, { align: 'center' });
@@ -1503,7 +1620,7 @@ function drawIndivDayBlock(
     const subStr = row.subtext || '';
 
     // Time pill top right (or vertically centered if single line)
-    doc.setFont('helvetica', 'bold');
+    setPdfFont(doc, 'body', 'bold');
     doc.setFontSize(6.6);
     const tw = doc.getTextWidth(cleanTime);
     const pillW = tw + 4.0;
@@ -1522,7 +1639,7 @@ function drawIndivDayBlock(
     // Main title (Scene name in Employee PDF, or Technician name in Scene PDF)
     const maxSceneW = pillX - rx - 1.5;
     let fontSize = 8.2;
-    doc.setFont('helvetica', 'bold');
+    setPdfFont(doc, 'display', 'bold');
     doc.setFontSize(fontSize);
     doc.setTextColor(15, 23, 42);
 
@@ -1545,7 +1662,7 @@ function drawIndivDayBlock(
       const subY = y + 12.6;
       if (isMaint) {
         const mLabel = 'MAINTENANCE';
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'display', 'bold');
         doc.setFontSize(5.0);
         const mw = doc.getTextWidth(mLabel) + 3.4;
         const mh = 3.7;
@@ -1559,7 +1676,7 @@ function drawIndivDayBlock(
       }
       if (isNight) {
         const nLabel = 'NUIT';
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'display', 'bold');
         doc.setFontSize(5.0);
         const nw = doc.getTextWidth(nLabel) + 5.6;
         const nh = 3.7;
@@ -1574,7 +1691,7 @@ function drawIndivDayBlock(
       }
       if (roleStr && cleanRoleLabel(roleStr).toLowerCase() !== 'tech') {
         const cleanR = cleanRoleLabel(roleStr);
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'body', 'bold');
         doc.setFontSize(5.4);
         const rw = doc.getTextWidth(cleanR) + 3.0;
         const rh = 3.7;
@@ -1588,7 +1705,7 @@ function drawIndivDayBlock(
         curSubX += rw + 1.6;
       }
       if (subStr) {
-        doc.setFont('helvetica', 'normal');
+        setPdfFont(doc, 'body', 'normal');
         doc.setFontSize(5.4);
         doc.setTextColor(100, 116, 139);
         const availSubW = (x + w - 2.0) - curSubX;
@@ -1701,7 +1818,7 @@ function drawIndivDayBlock(
 
       // Time pill
       const timeFont = rH >= 4.2 ? 5.6 : 5.1;
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'body', 'bold');
       doc.setFontSize(timeFont);
       const tw = doc.getTextWidth(cleanTime);
       const pillW = tw + (rH >= 4.2 ? 3.2 : 2.6);
@@ -1726,7 +1843,7 @@ function drawIndivDayBlock(
 
       if (roleStr && rH >= 3.4 && cleanRoleLabel(roleStr).toLowerCase() !== 'tech') {
         const cleanR = cleanRoleLabel(roleStr);
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'body', 'bold');
         doc.setFontSize(rH >= 4.2 ? 4.7 : 4.3);
         const rw = doc.getTextWidth(cleanR) + 2.2;
         const rh = Math.min(3.3, Math.max(2.7, rH - 0.9));
@@ -1745,7 +1862,7 @@ function drawIndivDayBlock(
 
       const maxSceneW = rightEdge - rx;
       let fontSize = rH >= 4.2 ? 6.5 : 5.8;
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'body', 'bold');
       doc.setFontSize(fontSize);
       doc.setTextColor(15, 23, 42);
 
@@ -1970,6 +2087,7 @@ async function generateGridGlobalPdf(opts: {
 
   // Use A4 landscape with wider usable area (8mm margins)
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  await registerPdfFonts(doc);
   if (opts.bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -2029,7 +2147,7 @@ async function generateGridGlobalPdf(opts: {
       doc.rect(marginX, y + 1.5, tableW, headerH - 1.5, 'F');
 
       doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'display', 'bold');
       doc.setFontSize(7.8);
       doc.text(`TECHNICIEN (${alphaRange})`, marginX + 3, y + 5.3);
 
@@ -2050,7 +2168,7 @@ async function generateGridGlobalPdf(opts: {
             weekRecs.filter(r => r.date === dayIso && r.time !== 'OFF' && !/^off$/i.test(r.time)).map(r => r.employee)
           ).size;
 
-          doc.setFont('helvetica', 'bold');
+          setPdfFont(doc, 'display', 'bold');
           doc.setFontSize(7.6);
           doc.setTextColor(255, 255, 255);
           doc.text(fmtDateShort(dayIso).toUpperCase(), dx + colDayW / 2 - 4.5, y + 5.3, { align: 'center' });
@@ -2099,7 +2217,7 @@ async function generateGridGlobalPdf(opts: {
 
         //Worked days pill on the right of the name cell
         const wkPillLabel = `${empWorkedDays}j`;
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'body', 'bold');
         doc.setFontSize(5.3);
         const wkPillW = 6.2;
         const wkPillH = Math.min(rowH - 1.1, 3.5);
@@ -2121,7 +2239,7 @@ async function generateGridGlobalPdf(opts: {
         doc.text(wkPillLabel, wkPillX + wkPillW / 2, wkPillY + wkPillH * 0.72, { align: 'center' });
 
         // Technician Name (dimmed slightly if 0 worked days all week)
-        doc.setFont('helvetica', 'bold');
+        setPdfFont(doc, 'body', 'bold');
         doc.setFontSize(fName);
         doc.setTextColor(empWorkedDays > 0 ? 15 : 148, empWorkedDays > 0 ? 23 : 163, empWorkedDays > 0 ? 42 : 184);
         let nm = prettyName(emp);
@@ -2144,7 +2262,7 @@ async function generateGridGlobalPdf(opts: {
           if (mainRec.time === 'OFF' || /^off$/i.test(mainRec.time)) {
             // Subtle centered dash instead of noisy repeated "OFF" boxes, preserving the zebra stripe
             doc.setTextColor(186, 196, 210);
-            doc.setFont('helvetica', 'bold');
+            setPdfFont(doc, 'body', 'bold');
             doc.setFontSize(6.2);
             doc.text('—', dx + colDayW / 2, y + rowH / 2 + 0.8, { align: 'center' });
           } else {
@@ -2188,7 +2306,7 @@ async function generateGridGlobalPdf(opts: {
               doc.rect(cellX + 0.2 + leftBadgeW - 1.2, cellY + 0.2, 1.2, badgeH, 'F');
 
               doc.setTextColor(255, 255, 255);
-              doc.setFont('helvetica', 'bold');
+              setPdfFont(doc, 'display', 'bold');
               doc.setFontSize(Math.min(fScene, 5.2));
               let sAbbr = shortenSceneName(cleanScene);
               if (sAbbr.length > 5) sAbbr = sAbbr.substring(0, 5);
@@ -2203,7 +2321,7 @@ async function generateGridGlobalPdf(opts: {
 
               const timeCenterX = cellX + totalBadgeW + 0.4 + (cellW - totalBadgeW - 0.6) / 2;
               doc.setTextColor(15, 23, 42);
-              doc.setFont('helvetica', 'bold');
+              setPdfFont(doc, 'body', 'bold');
               doc.setFontSize(Math.min(fTime, 6.0));
               doc.text(amplitudeStr, timeCenterX, y + rowH / 2 + 0.9, { align: 'center' });
             } else {
@@ -2235,13 +2353,13 @@ async function generateGridGlobalPdf(opts: {
               doc.roundedRect(cellX + 0.2, cellY + 0.2, badgeW, badgeH, 0.6, 0.6, 'F');
 
               doc.setTextColor(255, 255, 255);
-              doc.setFont('helvetica', 'bold');
+              setPdfFont(doc, 'display', 'bold');
               doc.setFontSize(fScene);
               doc.text(sceneAbbr, cellX + 0.2 + badgeW / 2, y + rowH / 2 + 0.85, { align: 'center' });
 
               // High-contrast dark ink for daytime hours, or deep indigo for night shifts
               doc.setTextColor(isNight ? 49 : 15, isNight ? 46 : 23, isNight ? 129 : 42);
-              doc.setFont('helvetica', 'bold');
+              setPdfFont(doc, 'body', 'bold');
               doc.setFontSize(fTime);
               const timeCenterX = cellX + 0.2 + badgeW + (cellW - badgeW - 0.4) / 2;
               doc.text(amplitudeStr, timeCenterX, y + rowH / 2 + 0.9, { align: 'center' });
@@ -2311,6 +2429,7 @@ export async function exportSquadPdf(opts: {
 
   const logo = await getLogoDataUrl();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  await registerPdfFonts(doc);
   if (bw) applyEcoBwMode(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -2350,7 +2469,7 @@ export async function exportSquadPdf(opts: {
     doc.setFillColor(15, 23, 42);
     doc.roundedRect(marginX, y, tableW, hdrH, 1.5, 1.5, 'F');
     doc.rect(marginX, y + 1.5, tableW, hdrH - 1.5, 'F');
-    doc.setFont('helvetica', 'bold');
+    setPdfFont(doc, 'display', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
     doc.text('TECHNICIEN', marginX + 3, y + 5.3);
@@ -2360,7 +2479,7 @@ export async function exportSquadPdf(opts: {
       doc.setDrawColor(51, 65, 85);
       doc.setLineWidth(0.18);
       doc.line(dx, y + 1.2, dx, y + hdrH - 1.2);
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'display', 'bold');
       doc.setFontSize(7.2);
       doc.setTextColor(255, 255, 255);
       doc.text(fmtDateShort(dIso).toUpperCase(), dx + colDayW / 2, y + 5.3, { align: 'center' });
@@ -2379,7 +2498,7 @@ export async function exportSquadPdf(opts: {
         records.some(r => r.date === dIso && r.time !== 'OFF' && matchMember(r.employee, m.id))
       ).length;
 
-      doc.setFont('helvetica', 'bold');
+      setPdfFont(doc, 'body', 'bold');
       doc.setFontSize(Math.min(8.2, Math.max(6.2, rowH * 0.6)));
       doc.setTextColor(15, 23, 42);
       let nm = m.name;
@@ -2396,7 +2515,7 @@ export async function exportSquadPdf(opts: {
         const dx = marginX + colNameW + dIdx * colDayW;
         const recs = records.filter(r => r.date === dIso && r.time !== 'OFF' && matchMember(r.employee, m.id));
         if (recs.length === 0) {
-          doc.setFont('helvetica', 'bold');
+          setPdfFont(doc, 'body', 'bold');
           doc.setFontSize(6.5);
           doc.setTextColor(186, 196, 210);
           doc.text('—', dx + colDayW / 2, y + rowH / 2 + 1.0, { align: 'center' });
@@ -2412,7 +2531,7 @@ export async function exportSquadPdf(opts: {
           doc.setLineWidth(0.22);
           doc.roundedRect(dx + pad, y + pad, colDayW - pad * 2, rowH - pad * 2, 1.0, 1.0, 'FD');
 
-          doc.setFont('helvetica', 'bold');
+          setPdfFont(doc, 'display', 'bold');
           doc.setFontSize(Math.min(7.2, Math.max(5.5, rowH * 0.45)));
           doc.setTextColor(sc.rgbText[0], sc.rgbText[1], sc.rgbText[2]);
           let lbl = disp;
@@ -2421,7 +2540,7 @@ export async function exportSquadPdf(opts: {
           if (lbl !== disp) lbl = lbl.trim() + '…';
           doc.text(lbl, dx + colDayW / 2, y + rowH / 2 - 0.5, { align: 'center' });
 
-          doc.setFont('helvetica', 'normal');
+          setPdfFont(doc, 'body', 'normal');
           doc.setFontSize(Math.min(6.0, Math.max(4.8, rowH * 0.36)));
           doc.setTextColor(51, 65, 85);
           doc.text(hrs, dx + colDayW / 2, y + rowH / 2 + 2.8, { align: 'center' });
