@@ -278,7 +278,110 @@ function WindGustSparkline({
   );
 }
 
-function DlpShowsPanel() {
+function matchShowToTodayScenes(
+  show: DlpShow,
+  todaySceneEntries: Array<[string, PlanningRecord[]]>
+): { primarySceneKey: string; records: PlanningRecord[] } | null {
+  if (todaySceneEntries.length === 0) return null;
+  const name = show.name.toLowerCase();
+
+  let matchedEntries: Array<[string, PlanningRecord[]]> = [];
+
+  const filterBy = (predicate: (cleanLower: string, cleanRaw: string) => boolean) =>
+    todaySceneEntries.filter(([key]) => {
+      const cleanRaw = cleanSceneName(key).trim();
+      return predicate(cleanRaw.toLowerCase(), cleanRaw);
+    });
+
+  if (name.includes('together') || name.includes('studio theater')) {
+    matchedEntries = filterBy(l => l.includes('studiot') || l.includes('studio t') || l.includes('together'));
+  } else if (name.includes('magicien') || name.includes('magician') || name.includes('animagique')) {
+    matchedEntries = filterBy(l => l.includes('matm') || l.includes('animagique') || l.includes('magicien'));
+  } else if (name.includes('fabrique des') || name.includes('dream factory') || name.includes('studio d')) {
+    matchedEntries = filterBy(l => l.includes('dfact') || l.includes('studio d') || l.includes('dream factory') || l.includes('fabrique'));
+  } else if (name.includes('roi lion') || name.includes('lion king') || name.includes('frontierland')) {
+    matchedEntries = filterBy(l => l.includes('lionking') || l.includes('lion king') || l.includes('frontierland') || l.includes('chaparral'));
+  } else if (name.includes('tales of magic') || name.includes('illumination') || name.includes('spectacle nocturne château')) {
+    matchedEntries = filterBy(l => l.includes('illumination') || l.includes('tales'));
+  } else if (name.includes('cascade of lights') || name.includes('lac adventure')) {
+    matchedEntries = filterBy(l => l.includes('cascade') || l.includes('lakeshow') || l.includes('lake show'));
+  } else if (name.includes('arendelle') || name.includes('reine des neiges') || name.includes('frozen')) {
+    matchedEntries = filterBy(l => l.includes('arendelle') || l.includes('frozen') || l.includes('reine des neiges'));
+  } else if (name.includes('doctor strange') || name.includes('strange')) {
+    const exact = filterBy(l => l.includes('strange'));
+    matchedEntries = exact.length > 0
+      ? exact
+      : filterBy(l => l.includes('marvel') || l.includes('avengers') || l.includes('campus') || l.includes('milano'));
+  } else if (
+    name.includes('avengers') ||
+    name.includes('marvel') ||
+    name.includes('spider') ||
+    name.includes('wakanda') ||
+    name.includes('guardians') ||
+    name.includes('heroic') ||
+    name.includes('stark') ||
+    name.includes('campus')
+  ) {
+    matchedEntries = filterBy((l, raw) =>
+      l.includes('marvel') ||
+      l.includes('avengers') ||
+      l.includes('campus') ||
+      l.includes('milano') ||
+      l.includes('roof') ||
+      /\brts\b/.test(l) ||
+      raw.includes('RTS') ||
+      l.includes('strange')
+    );
+  } else if (name.includes('christmas') || name.includes('noël') || name.includes('noel') || name.includes('santa') || name.includes('mrs. claus') || name.includes('xmas')) {
+    matchedEntries = filterBy(l => l.includes('xmas') || l.includes('noel') || l.includes('noël'));
+  } else if (name.includes('halloween') || name.includes('villains') || name.includes('méchants')) {
+    matchedEntries = filterBy(l => l.includes('halloween'));
+  } else if (name.includes('new year') || name.includes('nouvel an') || name.includes('réveillon')) {
+    matchedEntries = filterBy(l => l.includes('new year') || l.includes('newyear'));
+  } else if (name.includes('videopolis') || name.includes('hyperion')) {
+    matchedEntries = filterBy(l => l.includes('videopolis') || l.includes('hyperion'));
+  } else if (name.includes('théâtre du château') || name.includes('castle stage')) {
+    matchedEntries = filterBy(l => l.includes('castle') || l.includes('chateau') || l.includes('château'));
+  } else if (name.includes('firefly')) {
+    matchedEntries = filterBy(l => l.includes('firefly'));
+  } else if (name.includes('parade')) {
+    matchedEntries = filterBy(l => l.includes('parade'));
+  }
+
+  if (matchedEntries.length === 0) return null;
+
+  const seen = new Set<string>();
+  const combined: PlanningRecord[] = [];
+  for (const [, recs] of matchedEntries) {
+    for (const r of recs) {
+      const disp = getDisplayedSceneTime(r);
+      const dedupeKey = `${r.employee}|${disp}|${r.scene}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      combined.push(r);
+    }
+  }
+
+  if (combined.length === 0) return null;
+
+  combined.sort((a, b) => {
+    const timeDiff = compareShiftTimes(getDisplayedSceneTime(a), getDisplayedSceneTime(b));
+    if (timeDiff !== 0) return timeDiff;
+    return prettyName(a.employee).localeCompare(prettyName(b.employee), 'fr');
+  });
+
+  const primarySceneKey = matchedEntries.sort((a, b) => b[1].length - a[1].length)[0][0];
+  return { primarySceneKey, records: combined };
+}
+
+function DlpShowsPanel({
+  records,
+  onJumpToScene,
+}: {
+  records: PlanningRecord[];
+  onJumpToScene?: (sceneKey: string) => void;
+}) {
+  const [myProfile] = useMyProfile();
   const [shows, setShows] = useState<DlpShow[]>([]);
   const [parkHours, setParkHours] = useState<DlpParkHours>({ disneyland: '09:30 - 23:00', adventureWorld: '09:30 - 21:00' });
   const [weather, setWeather] = useState<DailyWeatherSummary | null>(null);
@@ -428,6 +531,18 @@ function DlpShowsPanel() {
       return a.name.localeCompare(b.name, 'fr');
     });
   }, [parkShows, tabFilter]);
+
+  const todayIso = getTodayIso();
+  const todayByScene = useMemo(() => {
+    const map = new Map<string, PlanningRecord[]>();
+    for (const r of records) {
+      if (r.date !== todayIso || r.time === 'OFF' || !r.scene || isTrainingScene(r.scene)) continue;
+      const list = map.get(r.scene) || [];
+      list.push(r);
+      map.set(r.scene, list);
+    }
+    return Array.from(map.entries());
+  }, [records, todayIso]);
 
   const activeHour = weather && selectedHourStr
     ? weather.hourly.find(h => h.timeStr === selectedHourStr) || null
@@ -866,6 +981,8 @@ function DlpShowsPanel() {
               const venueMatch = show.name.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
               const showTitle = venueMatch ? venueMatch[1].trim() : show.name;
               const showVenue = venueMatch ? venueMatch[2].trim() : '';
+              const matchedTeam = matchShowToTodayScenes(show, todayByScene);
+              const hasMeInTeam = Boolean(matchedTeam?.records.some(r => isSameEmployee(r.employee, myProfile)));
               return (
                 <div
                   key={show.id}
@@ -935,6 +1052,48 @@ function DlpShowsPanel() {
                   {isRelache && (
                     <div className="dlp-relache-note" style={{ fontSize: 13, marginTop: 2 }}>
                       ⚠️ {show.relacheReason || 'Aucune séance programmée aujourd’hui (jour de relâche ou fermeture technique).'}
+                    </div>
+                  )}
+
+                  {matchedTeam && matchedTeam.records.length > 0 && (
+                    <div className="dlp-show-team-section">
+                      <div className="dlp-show-team-head">
+                        <span>
+                          {hasMeInTeam && <span className="dlp-show-team-star" aria-hidden="true">★ </span>}
+                          Équipe du jour · {matchedTeam.records.length}
+                        </span>
+                        {onJumpToScene && (
+                          <button
+                            type="button"
+                            className="dlp-show-team-jump"
+                            onClick={() => onJumpToScene(matchedTeam.primarySceneKey)}
+                          >
+                            Vue globale →
+                          </button>
+                        )}
+                      </div>
+                      <div className="dlp-show-team-chips">
+                        {matchedTeam.records.map(r => {
+                          const dispTime = getDisplayedSceneTime(r);
+                          const { last, first } = splitPrettyName(prettyName(r.employee));
+                          const cleanedRole = r.role ? cleanRoleLabel(r.role) : '';
+                          const showRole = Boolean(cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+                          const isMe = isSameEmployee(r.employee, myProfile);
+                          return (
+                            <span
+                              key={`${r.employee}-${dispTime}-${r.scene}`}
+                              className={`dlp-show-tech-chip ${isMe ? 'is-me' : ''}`}
+                              title={showRole ? `${last} ${first} · ${cleanedRole} · ${dispTime}` : `${last} ${first} · ${dispTime}`}
+                            >
+                              {isMe && <span className="dlp-show-team-star" aria-hidden="true">★</span>}
+                              <strong>{last}</strong>
+                              {first ? ` ${first}` : ''}
+                              {showRole && <span className="dlp-show-tech-role">{cleanedRole}</span>}
+                              <span className="dlp-show-tech-time">{dispTime}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2478,7 +2637,14 @@ export default function App() {
 
         <div className="main-content-panel">
           {tab === 'shows' ? (
-            <DlpShowsPanel />
+            <DlpShowsPanel
+              records={records}
+              onJumpToScene={(sceneKey) => {
+                setDailyDate(getTodayIso());
+                setTab('daily');
+                setJumpSceneReq({ scene: sceneKey, seq: Date.now() });
+              }}
+            />
           ) : records.length === 0 ? (
             <EmptyAllPanel />
           ) : tab === 'recherche' ? (
