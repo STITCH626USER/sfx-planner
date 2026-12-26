@@ -85,6 +85,40 @@ export function getWindSeverity(windSpeed: number, windGusts: number): WindSever
   return 'calm';
 }
 
+export interface WindPeakAlert {
+  peakKmh: number;
+  timeStr: string;   // "15:00" or "" if live current is highest
+  hourLabel: string; // "15h" or "Actuel"
+  direction: string; // e.g. "SO"
+}
+
+export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): WindPeakAlert | null {
+  if (!weather) return null;
+  let bestPeak = Math.max(weather.currentWind, weather.currentGusts);
+  let bestTimeStr = '';
+  let bestHourLabel = 'Actuel';
+  let bestDir = weather.currentWindCardinal;
+
+  for (const h of weather.hourly) {
+    if (h.isPast) continue;
+    const p = Math.max(h.windSpeed, h.windGusts);
+    if (p > bestPeak) {
+      bestPeak = p;
+      bestTimeStr = h.timeStr;
+      bestHourLabel = `${parseInt(h.timeStr.slice(0, 2), 10)}h`;
+      bestDir = h.windCardinal;
+    }
+  }
+
+  if (bestPeak <= 54) return null;
+  return {
+    peakKmh: bestPeak,
+    timeStr: bestTimeStr,
+    hourLabel: bestHourLabel,
+    direction: bestDir,
+  };
+}
+
 const WMO_MAP: Record<number, { label: string; icon: string; dayIcon: string; nightIcon: string }> = {
   0: { label: 'Ciel dégagé', icon: '☀️', dayIcon: '☀️', nightIcon: '🌙' },
   1: { label: 'Ensoleillé', icon: '🌤️', dayIcon: '🌤️', nightIcon: '🌤️' },

@@ -14276,6 +14276,51 @@ nav.seg button[aria-selected="true"] {
   color: #991b1b;
 }
 
+.modern-wind-alert-pill,
+.dlp-wind-peak-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: windAlertRed 1.25s ease-in-out infinite;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.dlp-wind-peak-pill {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.modern-wind-alert-pill:hover,
+.dlp-wind-peak-pill:hover {
+  background: rgba(239, 68, 68, 0.34);
+  transform: translateY(-1px);
+}
+
+:root[data-theme="light"] .modern-wind-alert-pill,
+:root[data-theme="light"] .dlp-wind-peak-pill {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+:root[data-theme="light"] .modern-wind-alert-pill:hover,
+:root[data-theme="light"] .dlp-wind-peak-pill:hover {
+  background: #fecaca;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dlp-wind-panel.is-wind-warning,
   .dlp-wind-panel.is-wind-critical,
@@ -14288,7 +14333,9 @@ nav.seg button[aria-selected="true"] {
   .scene-map-wind-pill.is-wind-warning,
   .scene-map-wind-pill.is-wind-critical,
   .scene-map-wind-pill.is-wind-warning svg,
-  .scene-map-wind-pill.is-wind-critical svg {
+  .scene-map-wind-pill.is-wind-critical svg,
+  .modern-wind-alert-pill,
+  .dlp-wind-peak-pill {
     animation: none !important;
   }
 }

@@ -14,7 +14,7 @@ import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName,
 import { EmployeeCalendarView } from './EmployeeCalendarView';
 import { SceneMapModal } from './SceneMapModal';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
-import { fetchDlpWeather, formatWindDirection, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
+import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
 
 
 type Tab = 'recherche' | 'daily' | 'shows';
@@ -300,6 +300,7 @@ function DlpShowsPanel() {
   const displayedSeverity = getWindSeverity(displayedWind, displayedGusts);
   const displayedConstantSeverity = getWindSeverity(displayedWind, displayedWind);
   const dayMaxGustSeverity = weather ? getWindSeverity(weather.maxWindDay, weather.maxGustsDay) : 'calm';
+  const windPeakAlert = getDailyWindPeakAlert(weather);
 
   return (
     <div className="dlp-shows-view animate-fade-in" data-testid="panel-dlp-shows">
@@ -422,6 +423,24 @@ function DlpShowsPanel() {
                 )}
                 {activeHour && (
                   <span className="dlp-weather-preview-pill">Prévision {activeHour.timeStr}</span>
+                )}
+                {windPeakAlert && (
+                  <button
+                    type="button"
+                    className="dlp-wind-peak-pill is-wind-critical"
+                    data-testid="dlp-wind-peak-pill"
+                    onClick={() => {
+                      if (weatherCollapsed) {
+                        setWeatherCollapsed(false);
+                        try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
+                      }
+                      setSelectedHourStr(windPeakAlert.timeStr || null);
+                    }}
+                    title={`Pic de vent > 54 km/h prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
+                  >
+                    <span aria-hidden="true">⚠</span>
+                    <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel}</span>
+                  </button>
                 )}
               </div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -2362,7 +2381,17 @@ export default function App() {
           ) : tab === 'recherche' ? (
             <RecherchePanel records={records} activeDate={dailyDate} />
           ) : (
-            <DailyPanel records={records} date={dailyDate} onDateChange={setDailyDate} jumpSceneReq={jumpSceneReq} homeSeq={homeSeq} />
+            <DailyPanel
+              records={records}
+              date={dailyDate}
+              onDateChange={setDailyDate}
+              jumpSceneReq={jumpSceneReq}
+              homeSeq={homeSeq}
+              onOpenWeather={() => {
+                try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
+                setTab('shows');
+              }}
+            />
           )}
         </div>
 
@@ -4015,12 +4044,14 @@ function DailyPanel({
   onDateChange: _onDateChange,
   jumpSceneReq,
   homeSeq,
+  onOpenWeather,
 }: {
   records: PlanningRecord[];
   date: string;
   onDateChange: (d: string) => void;
   jumpSceneReq?: { scene: string; seq: number } | null;
   homeSeq?: number;
+  onOpenWeather?: () => void;
 }) {
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
   const scrollPos = useRef(0);
@@ -4037,6 +4068,23 @@ function DailyPanel({
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [onlyActiveNow, setOnlyActiveNow] = useState(false);
   const [myProfile] = useMyProfile();
+  const [todayWeather, setTodayWeather] = useState<DailyWeatherSummary | null>(null);
+  const isViewingToday = date === getTodayIso();
+
+  useEffect(() => {
+    if (!isViewingToday) return;
+    let active = true;
+    fetchDlpWeather(false)
+      .then(data => {
+        if (active) setTodayWeather(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isViewingToday]);
+
+  const dailyWindAlert = isViewingToday ? getDailyWindPeakAlert(todayWeather) : null;
 
   useEffect(() => {
     if (!homeSeq) return;
@@ -4673,6 +4721,18 @@ function DailyPanel({
                       <span className="modern-presence-label modern-presence-label-full">présents</span>
                       <span className="modern-presence-label modern-presence-label-short">prés.</span>
                     </div>
+                    {dailyWindAlert && (
+                      <button
+                        type="button"
+                        className="modern-wind-alert-pill is-wind-critical"
+                        data-testid="daily-wind-alert-pill"
+                        onClick={onOpenWeather}
+                        title={`Alerte vent fort (> 54 km/h) aujourd'hui : rafales jusqu'à ${dailyWindAlert.peakKmh} km/h (${dailyWindAlert.hourLabel}, ${dailyWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+                      >
+                        <span aria-hidden="true">⚠</span>
+                        <span>{dailyWindAlert.peakKmh} km/h · {dailyWindAlert.hourLabel}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="modern-btn-map"

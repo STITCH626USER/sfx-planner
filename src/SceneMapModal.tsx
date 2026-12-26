@@ -236,6 +236,8 @@ export function SceneMapModal({
       attributionControl: true,
     });
 
+    map.attributionControl?.setPrefix('Leaflet');
+
     tileGroupRef.current = L.layerGroup().addTo(map);
     markersGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
