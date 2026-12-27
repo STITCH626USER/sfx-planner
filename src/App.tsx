@@ -603,6 +603,15 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
   const [isOffline, setIsOffline] = useState(false);
   const [parkFilter, setParkFilter] = useState<'ALL' | 'Disneyland Park' | 'Disney Adventure World'>('ALL');
   const [tabFilter, setTabFilter] = useState<'ALL' | 'OPERATING' | 'ENDED' | 'RELACHE'>('ALL');
+  const [expandedTeamShows, setExpandedTeamShows] = useState<Set<string>>(() => new Set());
+  const toggleShowTeam = (showId: string) => {
+    setExpandedTeamShows(prev => {
+      const next = new Set(prev);
+      if (next.has(showId)) next.delete(showId);
+      else next.add(showId);
+      return next;
+    });
+  };
   const [selectedHourStr, setSelectedHourStr] = useState<string | null>(null);
   const [previewTeamDate, setPreviewTeamDate] = useState<string | null>(null);
   const [weatherCollapsed, setWeatherCollapsed] = useState<boolean>(() => {
@@ -1300,47 +1309,74 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                     </div>
                   )}
 
-                  {matchedTeam && matchedTeam.records.length > 0 && effectiveTeamDate && (
-                    <div className="dlp-show-team-section">
-                      <div className="dlp-show-team-head">
-                        <span>
-                          {hasMeInTeam && <span className="dlp-show-team-star" aria-hidden="true">★ </span>}
-                          {hasTodayRecords ? 'Équipe du jour' : `Équipe du ${formatDateShortFr(effectiveTeamDate)}`} · {matchedTeam.records.length}
-                        </span>
-                        {onJumpToScene && (
-                          <button
-                            type="button"
-                            className="dlp-show-team-jump"
-                            onClick={() => onJumpToScene(matchedTeam.primarySceneKey, effectiveTeamDate)}
-                          >
-                            Vue globale →
-                          </button>
-                        )}
-                      </div>
-                      <div className="dlp-show-team-chips">
-                        {matchedTeam.records.map(r => {
-                          const dispTime = getDisplayedSceneTime(r);
-                          const { last, first } = splitPrettyName(prettyName(r.employee));
-                          const cleanedRole = r.role ? cleanRoleLabel(r.role) : '';
-                          const showRole = Boolean(cleanedRole && cleanedRole.toLowerCase() !== 'tech');
-                          const isMe = isSameEmployee(r.employee, myProfile);
-                          return (
-                            <span
-                              key={`${r.employee}-${dispTime}-${r.scene}`}
-                              className={`dlp-show-tech-chip ${isMe ? 'is-me' : ''}`}
-                              title={showRole ? `${last} ${first} · ${cleanedRole} · ${dispTime}` : `${last} ${first} · ${dispTime}`}
-                            >
-                              {isMe && <span className="dlp-show-team-star" aria-hidden="true">★</span>}
-                              <strong>{last}</strong>
-                              {first ? ` ${first}` : ''}
-                              {showRole && <span className="dlp-show-tech-role">{cleanedRole}</span>}
-                              <span className="dlp-show-tech-time">{dispTime}</span>
+                  {matchedTeam && matchedTeam.records.length > 0 && effectiveTeamDate && (() => {
+                    const isTeamOpen = expandedTeamShows.has(show.id);
+                    return (
+                      <div className={`dlp-show-team-section ${isTeamOpen ? 'is-open' : 'is-collapsed'}`}>
+                        <div
+                          className="dlp-show-team-head is-clickable"
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isTeamOpen}
+                          onClick={() => toggleShowTeam(show.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              toggleShowTeam(show.id);
+                            }
+                          }}
+                        >
+                          <span className="dlp-show-team-title">
+                            {hasMeInTeam && <span className="dlp-show-team-star" aria-hidden="true">★ </span>}
+                            {hasTodayRecords ? 'Équipe du jour' : `Équipe du ${formatDateShortFr(effectiveTeamDate)}`} · {matchedTeam.records.length}
+                          </span>
+                          <span className="dlp-show-team-head-actions">
+                            {isTeamOpen && onJumpToScene && (
+                              <button
+                                type="button"
+                                className="dlp-show-team-jump"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onJumpToScene(matchedTeam.primarySceneKey, effectiveTeamDate);
+                                }}
+                              >
+                                Vue globale →
+                              </button>
+                            )}
+                            <span className="dlp-show-team-toggle-pill" aria-hidden="true">
+                              {isTeamOpen ? 'Masquer ▴' : 'Afficher l’équipe ▾'}
                             </span>
-                          );
-                        })}
+                          </span>
+                        </div>
+                        <div className={`accordion-collapse ${isTeamOpen ? 'is-open' : ''}`} aria-hidden={!isTeamOpen}>
+                          <div className="accordion-collapse-inner">
+                            <div className="dlp-show-team-chips">
+                              {matchedTeam.records.map(r => {
+                                const dispTime = getDisplayedSceneTime(r);
+                                const { last, first } = splitPrettyName(prettyName(r.employee));
+                                const cleanedRole = r.role ? cleanRoleLabel(r.role) : '';
+                                const showRole = Boolean(cleanedRole && cleanedRole.toLowerCase() !== 'tech');
+                                const isMe = isSameEmployee(r.employee, myProfile);
+                                return (
+                                  <span
+                                    key={`${r.employee}-${dispTime}-${r.scene}`}
+                                    className={`dlp-show-tech-chip ${isMe ? 'is-me' : ''}`}
+                                    title={showRole ? `${last} ${first} · ${cleanedRole} · ${dispTime}` : `${last} ${first} · ${dispTime}`}
+                                  >
+                                    {isMe && <span className="dlp-show-team-star" aria-hidden="true">★</span>}
+                                    <strong>{last}</strong>
+                                    {first ? ` ${first}` : ''}
+                                    {showRole && <span className="dlp-show-tech-role">{cleanedRole}</span>}
+                                    <span className="dlp-show-tech-time">{dispTime}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })}

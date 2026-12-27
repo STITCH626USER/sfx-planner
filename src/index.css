@@ -16847,3 +16847,73 @@ nav.seg button[aria-selected="true"] {
     display: none;
   }
 }
+
+/* Collapsible SFX team drawer inside Shows & Météo cards */
+.dlp-show-team-section.is-collapsed {
+  gap: 0;
+}
+
+.dlp-show-team-head.is-clickable {
+  cursor: pointer;
+  padding: 5px 7px;
+  margin: -2px -7px 0;
+  border-radius: 8px;
+  user-select: none;
+  transition: background-color 0.14s ease;
+}
+
+.dlp-show-team-head.is-clickable:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="light"] .dlp-show-team-head.is-clickable:hover {
+  background: #f1f5f9;
+}
+
+.dlp-show-team-title {
+  min-width: 0;
+}
+
+.dlp-show-team-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dlp-show-team-toggle-pill {
+  font-family: var(--font-display);
+  font-size: clamp(10px, calc(11px * var(--ui-scale, 0.99)), 14.5px);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-strong);
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.dlp-show-team-head.is-clickable:hover .dlp-show-team-toggle-pill {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+:root[data-theme="light"] .dlp-show-team-toggle-pill {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .dlp-show-team-head.is-clickable:hover .dlp-show-team-toggle-pill {
+  color: #92400e;
+  border-color: #f59e0b;
+  background: #fef3c7;
+}
+
+.dlp-show-team-section .accordion-collapse.is-open .dlp-show-team-chips {
+  padding-top: 6px;
+}
