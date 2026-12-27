@@ -204,7 +204,7 @@ export function getSceneLocation(sceneRaw: string): SceneLocation | null {
     lower.includes('lakeshow') ||
     lower.includes('lake show') ||
     lower.includes('firefly') ||
-    lower.includes('atmo')
+    /\batmo\b/.test(lower)
   ) {
     return SCENE_LOCATIONS.marina;
   }

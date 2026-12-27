@@ -345,11 +345,13 @@ function matchShowToTodayScenes(
     name.includes('reine des neiges')
   ) {
     matchedEntries = filterBy(l =>
-      l.includes('arendelle') ||
-      l.includes('frozen') ||
-      l.includes('reine des neiges') ||
-      l.includes('firefly') ||
-      l.includes('atmo')
+      !l.includes('matm') && (
+        l.includes('arendelle') ||
+        l.includes('frozen') ||
+        l.includes('reine des neiges') ||
+        l.includes('firefly') ||
+        /\batmo\b/.test(l)
+      )
     );
   } else if (name.includes('doctor strange') || name.includes('strange')) {
     const exact = filterBy(l => l.includes('strange'));
@@ -396,7 +398,7 @@ function matchShowToTodayScenes(
   } else if (name.includes('théâtre du château') || name.includes('castle stage')) {
     matchedEntries = filterBy(l => l.includes('castle') || l.includes('chateau') || l.includes('château'));
   } else if (name.includes('firefly')) {
-    matchedEntries = filterBy(l => l.includes('firefly') || l.includes('atmo') || l.includes('arendelle'));
+    matchedEntries = filterBy(l => !l.includes('matm') && (l.includes('firefly') || /\batmo\b/.test(l) || l.includes('arendelle')));
   } else if (name.includes('parade')) {
     matchedEntries = filterBy(l => l.includes('parade'));
   }
