@@ -603,6 +603,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
   const [isOffline, setIsOffline] = useState(false);
   const [parkFilter, setParkFilter] = useState<'ALL' | 'Disneyland Park' | 'Disney Adventure World'>('ALL');
   const [tabFilter, setTabFilter] = useState<'ALL' | 'OPERATING' | 'ENDED' | 'RELACHE'>('ALL');
+  const [onlyMyShows, setOnlyMyShows] = useState(false);
   const [expandedTeamShows, setExpandedTeamShows] = useState<Set<string>>(() => new Set());
   const toggleShowTeam = (showId: string) => {
     setExpandedTeamShows(prev => {
@@ -727,34 +728,6 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
     [shows, parkFilter]
   );
 
-  const operatingCount = parkShows.filter(s => !s.isRelache && !s.isEnded).length;
-  const endedCount = parkShows.filter(s => s.isEnded).length;
-  const relacheCount = parkShows.filter(s => s.isRelache).length;
-
-  const filteredShows = useMemo(() => {
-    const list = parkShows.filter(s => {
-      if (tabFilter === 'OPERATING' && (s.isRelache || s.isEnded)) return false;
-      if (tabFilter === 'ENDED' && !s.isEnded) return false;
-      if (tabFilter === 'RELACHE' && !s.isRelache) return false;
-      return true;
-    });
-    const toMin = (t?: string) => {
-      if (!t) return 9999;
-      const [h, m] = t.split(':').map(Number);
-      return Number.isNaN(h) || Number.isNaN(m) ? 9999 : h * 60 + m;
-    };
-    return [...list].sort((a, b) => {
-      const rank = (s: DlpShow) => (s.isRelache ? 2 : s.isEnded ? 1 : 0);
-      const rDiff = rank(a) - rank(b);
-      if (rDiff !== 0) return rDiff;
-      if (!a.isRelache && !a.isEnded) {
-        const tDiff = toMin(a.nextTime) - toMin(b.nextTime);
-        if (tDiff !== 0) return tDiff;
-      }
-      return a.name.localeCompare(b.name, 'fr');
-    });
-  }, [parkShows, tabFilter]);
-
   const todayIso = getTodayIso();
   const hasTodayRecords = useMemo(
     () => records.some(r => r.date === todayIso && r.time !== 'OFF'),
@@ -779,6 +752,48 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
     }
     return Array.from(map.entries());
   }, [records, effectiveTeamDate]);
+
+  const myShowIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!myProfile || activeDayByScene.length === 0) return ids;
+    for (const show of parkShows) {
+      const matched = matchShowToTodayScenes(show, activeDayByScene);
+      if (matched?.records.some(r => isSameEmployee(r.employee, myProfile))) {
+        ids.add(show.id);
+      }
+    }
+    return ids;
+  }, [myProfile, parkShows, activeDayByScene]);
+  const myShowsCount = myShowIds.size;
+
+  const operatingCount = parkShows.filter(s => !s.isRelache && !s.isEnded).length;
+  const endedCount = parkShows.filter(s => s.isEnded).length;
+  const relacheCount = parkShows.filter(s => s.isRelache).length;
+
+  const filteredShows = useMemo(() => {
+    const list = parkShows.filter(s => {
+      if (onlyMyShows && myShowIds.size > 0 && !myShowIds.has(s.id)) return false;
+      if (tabFilter === 'OPERATING' && (s.isRelache || s.isEnded)) return false;
+      if (tabFilter === 'ENDED' && !s.isEnded) return false;
+      if (tabFilter === 'RELACHE' && !s.isRelache) return false;
+      return true;
+    });
+    const toMin = (t?: string) => {
+      if (!t) return 9999;
+      const [h, m] = t.split(':').map(Number);
+      return Number.isNaN(h) || Number.isNaN(m) ? 9999 : h * 60 + m;
+    };
+    return [...list].sort((a, b) => {
+      const rank = (s: DlpShow) => (s.isRelache ? 2 : s.isEnded ? 1 : 0);
+      const rDiff = rank(a) - rank(b);
+      if (rDiff !== 0) return rDiff;
+      if (!a.isRelache && !a.isEnded) {
+        const tDiff = toMin(a.nextTime) - toMin(b.nextTime);
+        if (tDiff !== 0) return tDiff;
+      }
+      return a.name.localeCompare(b.name, 'fr');
+    });
+  }, [parkShows, tabFilter, onlyMyShows, myShowIds]);
 
   const activeHour = weather && selectedHourStr
     ? weather.hourly.find(h => h.timeStr === selectedHourStr) || null
@@ -1166,6 +1181,17 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
           </div>
 
           <div className="dlp-pill-group">
+            {myProfile && myShowsCount > 0 && (
+              <button
+                type="button"
+                className={`dlp-filter-pill dlp-my-shows-pill ${onlyMyShows ? 'active' : ''}`}
+                data-testid="dlp-my-shows-filter"
+                onClick={() => setOnlyMyShows(prev => !prev)}
+                aria-pressed={onlyMyShows}
+              >
+                ★ Mes shows ({myShowsCount})
+              </button>
+            )}
             <button
               type="button"
               className={`dlp-filter-pill ${tabFilter === 'ALL' ? 'active' : ''}`}
@@ -2614,9 +2640,28 @@ export default function App() {
             <div className="landing-split-eyebrow">Département SFX · Disneyland Paris</div>
 
             <h1 className="landing-split-h1">
-              Pilotez vos<br />
-              plannings SFX<br />
-              <span className="apple-gradient-text">sans friction.</span>
+              Vos plannings,<br />
+              <span className="apple-gradient-text">en un seul coup d’</span>
+              <span className="landing-h1-eye-wrap" role="img" aria-label="œil">
+                <svg className="landing-h1-eye-icon" viewBox="0 0 36 24" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="sfxEyeGrad" x1="0" y1="0" x2="36" y2="24" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#f59e0b" />
+                      <stop offset="55%" stopColor="#f97316" />
+                      <stop offset="100%" stopColor="#ec4899" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M2.5 12C5.8 6.4 11.4 3.2 18 3.2C24.6 3.2 30.2 6.4 33.5 12C30.2 17.6 24.6 20.8 18 20.8C11.4 20.8 5.8 17.6 2.5 12Z"
+                    stroke="url(#sfxEyeGrad)"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="18" cy="12" r="4.6" fill="url(#sfxEyeGrad)" />
+                  <circle cx="19.6" cy="10.4" r="1.5" fill="#ffffff" fillOpacity="0.92" />
+                </svg>
+              </span>
             </h1>
 
             <p className="landing-split-lead">

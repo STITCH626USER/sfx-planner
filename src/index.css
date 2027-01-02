@@ -17374,12 +17374,18 @@ nav.seg button[aria-selected="true"] {
     align-items: stretch;
     justify-content: center;
     gap: 14px;
-    text-align: left;
+    text-align: center;
   }
 
   .landing-split-copy {
     align-self: stretch;
+    align-items: center;
+    text-align: center;
     gap: 10px;
+  }
+
+  .home-wind-alert-wrap.is-landing {
+    justify-content: center;
   }
 
   .landing-split-eyebrow {
@@ -17449,6 +17455,12 @@ nav.seg button[aria-selected="true"] {
     max-width: none;
     padding: 9px 12px;
     font-size: 11.5px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .landing-legal-links {
+    justify-content: center;
   }
 }
 
@@ -18052,4 +18064,54 @@ nav.seg button[aria-selected="true"] {
 :root[data-theme="light"] .dlp-show-card.is-calm .dlp-show-team-toggle-pill {
   border-color: #e2e8f0;
   color: #475569;
+}
+
+/* Custom gradient eye icon in landing headline */
+.landing-h1-eye-wrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.1em;
+  margin-left: 0.08em;
+}
+
+.landing-h1-eye-icon {
+  height: 0.78em;
+  width: auto;
+  display: block;
+}
+
+/* "★ Mes shows" filter chip */
+.dlp-filter-pill.dlp-my-shows-pill {
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.08);
+  font-weight: 700;
+}
+
+.dlp-filter-pill.dlp-my-shows-pill:hover {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.dlp-filter-pill.dlp-my-shows-pill.active {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fef3c7;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+:root[data-theme="light"] .dlp-filter-pill.dlp-my-shows-pill {
+  border-color: #fcd34d;
+  color: #b45309;
+  background: #fffbeb;
+}
+
+:root[data-theme="light"] .dlp-filter-pill.dlp-my-shows-pill:hover {
+  background: #fef3c7;
+}
+
+:root[data-theme="light"] .dlp-filter-pill.dlp-my-shows-pill.active {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #ffffff;
 }
