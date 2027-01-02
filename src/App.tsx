@@ -2724,7 +2724,7 @@ export default function App() {
           </section>
 
           <div className="apple-legal-notice landing-split-legal">
-            <span>⚠️ Contrôle obligatoire sur UKG personnel — seul le planning officiel fait foi.</span>
+            <span>⚠️ Contrôle obligatoire sur l’application UKG</span>
             <div className="landing-legal-links">
               <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
               <span aria-hidden="true">·</span>
@@ -3086,7 +3086,7 @@ export default function App() {
             </button>
           )}
           <div className="sidebar-ukg-note">
-            <span aria-hidden="true">⚠️</span> Contrôle obligatoire sur UKG personnel.
+            <span aria-hidden="true">⚠️</span> Contrôle obligatoire sur l’application UKG
           </div>
           <div className="sidebar-footer-links">
             <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
@@ -3152,7 +3152,7 @@ export default function App() {
           <div className="footer-warning-card">
             <span className="warning-text">
               <strong style={{ color: 'var(--amber)', marginRight: '6px' }}>⚠️</strong>
-              Contrôle obligatoire sur UKG personnel. Se rapprocher de la coordination pour les formations.
+              Contrôle obligatoire sur l’application UKG
             </span>
             <div style={{ marginTop: '8px', fontSize: '12px', textAlign: 'center' }}>
               <button onClick={() => setShowLegalMentions(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Mentions Légales</button>
