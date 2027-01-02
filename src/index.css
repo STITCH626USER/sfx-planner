@@ -18116,3 +18116,212 @@ nav.seg button[aria-selected="true"] {
   border-color: #d97706;
   color: #ffffff;
 }
+
+/* ==========================================================================
+   4-TAB NAVIGATION (Individuel | Global | Shows | Météo) & SEPARATE MÉTÉO
+   ========================================================================== */
+.sidebar-nav-block .seg .sidebar-shows-tab,
+.sidebar-nav-block .seg .sidebar-weather-tab {
+  display: flex !important;
+  position: relative;
+}
+
+.sidebar-weather-badge {
+  margin-left: auto;
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.sidebar-weather-badge.is-wind-moderate,
+.sidebar-weather-badge.is-wind-warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.sidebar-weather-badge.is-wind-critical {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+:root[data-theme="light"] .sidebar-weather-badge {
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+}
+
+:root[data-theme="light"] .sidebar-weather-badge.is-wind-moderate,
+:root[data-theme="light"] .sidebar-weather-badge.is-wind-warning {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+:root[data-theme="light"] .sidebar-weather-badge.is-wind-critical {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.tab-wind-alert-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.tab-wind-alert-dot.is-wind-warning {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+}
+
+.tab-wind-alert-dot.is-wind-critical {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+}
+
+.sidebar-nav-block .seg .tab-wind-alert-dot {
+  display: none;
+}
+
+/* Tablet (640px – 1023px): 4 horizontal pills */
+@media (max-width: 1023px) {
+  .sidebar-nav-block .seg {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  .sidebar-nav-block .seg .sidebar-weather-badge {
+    display: none !important;
+  }
+
+  .sidebar-nav-block .seg .tab-wind-alert-dot {
+    display: inline-block;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+  }
+
+  .sidebar-nav-block .seg button .tab-label-full {
+    display: none !important;
+  }
+
+  .sidebar-nav-block .seg button .tab-label-short {
+    display: inline !important;
+  }
+}
+
+/* Mobile (< 640px): crisp stacked icon-over-label 4-tab dock */
+@media (max-width: 639px) {
+  .sidebar-nav-block .seg {
+    padding: 4px !important;
+    gap: 3px !important;
+    border-radius: 14px !important;
+  }
+
+  .sidebar-nav-block .seg button {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    padding: 6px 2px !important;
+    gap: 4px !important;
+    border-radius: 10px !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  .sidebar-nav-block .seg button svg {
+    width: 17px !important;
+    height: 17px !important;
+    flex-shrink: 0;
+  }
+
+  .sidebar-nav-block .seg button .tab-label-short {
+    display: block !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+
+  .sidebar-nav-block .seg .tab-wind-alert-dot {
+    top: 6px;
+    right: calc(50% - 14px);
+    width: 7px;
+    height: 7px;
+  }
+
+  .sidebar-nav-block .seg button[aria-selected="true"]::before {
+    width: 24px !important;
+    height: 2.5px !important;
+    top: 0 !important;
+    bottom: auto !important;
+  }
+
+  /* Landing navbar compact for 3 actions (Shows | Météo | theme icon) */
+  .landing-shows-btn {
+    padding: 0 9px;
+    font-size: 11.5px;
+    height: 32px;
+  }
+
+  .apple-theme-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .apple-theme-btn span {
+    display: none;
+  }
+}
+
+/* Standalone Météo panel body */
+.dlp-weather-expanded-body.is-standalone {
+  padding: 16px 18px 14px;
+  border-top: none;
+}
+
+.dlp-weather-alert-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.dlp-weather-header-icon.is-wind-warning {
+  color: #f59e0b !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(245, 158, 11, 0.4) !important;
+}
+
+.dlp-weather-header-icon.is-wind-critical {
+  color: #f87171 !important;
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.48) !important;
+}
+
+.landing-weather-btn.is-wind-warning {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.landing-weather-btn.is-wind-critical {
+  border-color: rgba(239, 68, 68, 0.58);
+}
+
+@media (max-width: 639px) {
+  .dlp-weather-expanded-body.is-standalone {
+    padding: 14px 14px 10px;
+  }
+
+  .dlp-park-hours-bar.is-calm .dlp-park-hours-sep {
+    display: none;
+  }
+}

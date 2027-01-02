@@ -30,7 +30,7 @@ function listScenes(records: PlanningRecord[]): string[] {
 }
 
 
-type Tab = 'recherche' | 'daily' | 'shows';
+type Tab = 'recherche' | 'daily' | 'shows' | 'weather';
 type Theme = 'dark' | 'light';
 
 interface SourceFile {
@@ -587,6 +587,398 @@ const ShowsHeaderFireworks = memo(function ShowsHeaderFireworks() {
   return <canvas ref={canvasRef} className="dlp-header-fireworks-canvas" aria-hidden="true" />;
 });
 
+const DlpWeatherPanel = memo(function DlpWeatherPanel({
+  initialWeather,
+}: {
+  initialWeather?: DailyWeatherSummary | null;
+}) {
+  const [weather, setWeather] = useState<DailyWeatherSummary | null>(initialWeather ?? null);
+  const [loading, setLoading] = useState(false);
+  const [selectedHourStr, setSelectedHourStr] = useState<string | null>(null);
+  const weatherScrollRef = useRef<HTMLDivElement>(null);
+  const lastFetchedAtRef = useRef<number>(initialWeather ? Date.now() : 0);
+
+  useEffect(() => {
+    if (!weather && initialWeather) {
+      setWeather(initialWeather);
+      lastFetchedAtRef.current = Date.now();
+    }
+  }, [initialWeather, weather]);
+
+  const loadWeather = useCallback(async (forceRefresh = false, silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const weatherData = await fetchDlpWeather(forceRefresh);
+      setWeather(weatherData);
+      lastFetchedAtRef.current = Date.now();
+      if (forceRefresh && !silent) {
+        setSelectedHourStr(null);
+        showToast({ tone: 'success', message: 'Météo et vent actualisés', durationMs: 2200 });
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadWeather(false, Boolean(initialWeather));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadWeather]);
+
+  // Silent auto-refresh every 10 minutes while visible
+  useEffect(() => {
+    const TEN_MIN = 10 * 60 * 1000;
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadWeather(true, true);
+      }
+    }, TEN_MIN);
+
+    const onVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        lastFetchedAtRef.current > 0 &&
+        Date.now() - lastFetchedAtRef.current >= TEN_MIN
+      ) {
+        loadWeather(true, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [loadWeather]);
+
+  // Horizontal mouse-wheel scroll for desktop on hourly weather bar
+  useEffect(() => {
+    const el = weatherScrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY !== 0) {
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        if ((e.deltaY > 0 && el.scrollLeft < maxScroll) || (e.deltaY < 0 && el.scrollLeft > 0)) {
+          e.preventDefault();
+          el.scrollLeft += e.deltaY;
+        }
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [weather]);
+
+  // Auto-scroll hourly weather bar to current slot after load
+  useEffect(() => {
+    if (!weather) return;
+    const timer = setTimeout(() => {
+      if (weatherScrollRef.current) {
+        const curEl = weatherScrollRef.current.querySelector('.dlp-hour-card.is-current');
+        if (curEl) {
+          curEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      }
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [weather]);
+
+  const activeHour = weather && selectedHourStr
+    ? weather.hourly.find(h => h.timeStr === selectedHourStr) || null
+    : null;
+
+  const displayedTemp = activeHour ? activeHour.temp : weather?.currentTemp ?? 0;
+  const displayedHumidity = activeHour ? activeHour.humidity : weather?.currentHumidity ?? 0;
+  const displayedLabel = activeHour ? activeHour.weatherLabel : weather?.currentLabel ?? '';
+  const displayedIcon = activeHour ? activeHour.weatherIcon : weather?.currentIcon ?? '';
+  const displayedWind = activeHour ? activeHour.windSpeed : weather?.currentWind ?? 0;
+  const displayedGusts = activeHour ? activeHour.windGusts : weather?.currentGusts ?? 0;
+  const displayedDir = formatWindDirection(activeHour ? activeHour.windDirection : weather?.currentWindDir ?? 0);
+  const displayedSeverity = getWindSeverity(displayedWind, displayedGusts);
+  const displayedConstantSeverity = getWindSeverity(displayedWind, displayedWind);
+  const dayMaxGustSeverity = weather ? getWindSeverity(weather.maxWindDay, weather.maxGustsDay) : 'calm';
+  const windPeakAlert = getDailyWindPeakAlert(weather);
+  const currentSlot = weather?.hourly.find(h => h.isCurrentHour);
+
+  return (
+    <div className="dlp-shows-view dlp-weather-standalone animate-fade-in" data-testid="panel-dlp-weather">
+      <div className="dlp-view-card">
+        <div className="dlp-view-header-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div
+              className={`dlp-weather-header-icon is-wind-${displayedSeverity}`}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 10,
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#38bdf8',
+                flexShrink: 0,
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9.59 4.59A2 2 0 1 1 11 8H2" />
+                <path d="M12.59 19.41A2 2 0 1 0 14 16H2" />
+                <path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2" />
+              </svg>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--fg)', letterSpacing: '-0.02em' }}>
+                Météo &amp; Vent
+              </h2>
+              <div style={{ fontSize: 12, color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 3, flexWrap: 'wrap' }}>
+                <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
+                <span>Disneyland Paris{currentSlot ? ` · ${currentSlot.timeStr}` : ''}</span>
+                <span className="dlp-auto-refresh-pill" title="Actualisation automatique toutes les 10 minutes tant que l'onglet est visible">
+                  <span className="dlp-auto-refresh-dot" aria-hidden="true" />
+                  <span>Auto 10 min</span>
+                </span>
+                <span style={{ opacity: 0.55 }}>·</span>
+                <a
+                  href="https://open-meteo.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open-Meteo (modèles Météo-France AROME / ECMWF)"
+                  style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
+                >
+                  Open-Meteo
+                </a>
+                {weather?.isOffline && (
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>· Mode secours</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            {activeHour && (
+              <button
+                type="button"
+                className="dlp-weather-live-reset"
+                onClick={() => setSelectedHourStr(null)}
+                title="Revenir aux conditions actuelles"
+              >
+                ↺ Direct
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-refresh-dlp"
+              onClick={() => loadWeather(true)}
+              disabled={loading}
+              title="Forcer le rafraîchissement météo"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }}
+              >
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+              </svg>
+              <span>{loading ? 'Chargement…' : 'Actualiser'}</span>
+            </button>
+          </div>
+        </div>
+
+        {!weather ? (
+          <div style={{ textAlign: 'center', padding: '56px 20px', color: 'var(--fg-muted)' }}>
+            <div className="spinner" style={{ margin: '0 auto 14px auto' }} />
+            <div style={{ fontSize: 14, fontWeight: 500 }}>Chargement des données météo et vent…</div>
+          </div>
+        ) : (
+          <div className="dlp-weather-expanded-body is-cockpit is-wind-first is-standalone" data-testid="dlp-weather-widget">
+            {windPeakAlert && (
+              <div className="dlp-weather-alert-row">
+                <button
+                  type="button"
+                  className={`dlp-wind-peak-pill is-wind-${windPeakAlert.severity}`}
+                  data-testid="dlp-wind-peak-pill"
+                  onClick={() => {
+                    setSelectedHourStr(windPeakAlert.timeStr || null);
+                    if (windPeakAlert.timeStr && weatherScrollRef.current) {
+                      const target = weatherScrollRef.current.querySelector(`[data-testid="weather-hour-${windPeakAlert.timeStr.replace(':', '')}"]`);
+                      if (target) target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }
+                  }}
+                  title={`Pic de vent ${windPeakAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'} prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
+                >
+                  <span aria-hidden="true">⚠</span>
+                  <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel} ({windPeakAlert.direction})</span>
+                </button>
+              </div>
+            )}
+
+            {(() => {
+              const gustMargin = 54 - displayedGusts;
+              const gaugePct = Math.min(100, Math.round((displayedGusts / 66) * 100));
+              const limitPct = Math.round((54 / 66) * 100);
+              return (
+                <div
+                  className={`dlp-weather-hero is-wind-first is-wind-${displayedSeverity}`}
+                  data-testid="dlp-wind-panel"
+                  title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
+                >
+                  <div className="dlp-wind-hero-grid">
+                    <div className="dlp-wind-hero-primary">
+                      <div className="dlp-wind-hero-head">
+                        <span className="dlp-wind-label">Rafales</span>
+                        {activeHour ? (
+                          <span className="dlp-cockpit-mode-tag is-preview">Prévision {activeHour.timeStr}</span>
+                        ) : (
+                          <span className="dlp-cockpit-mode-tag">Direct</span>
+                        )}
+                      </div>
+                      <div className={`dlp-wind-hero-gust-val is-wind-${displayedSeverity}`}>
+                        <span>{displayedGusts}</span>
+                        <small>km/h</small>
+                      </div>
+                      <div className="dlp-margin-gauge is-hero" aria-hidden="true">
+                        <div className={`dlp-margin-gauge-fill is-wind-${displayedSeverity}`} style={{ width: `${gaugePct}%` }} />
+                        <span className="dlp-margin-gauge-limit" style={{ left: `${limitPct}%` }} />
+                      </div>
+                      <div className={`dlp-margin-caption ${gustMargin < 0 ? 'is-over' : ''}`}>
+                        {gustMargin >= 0 ? `Marge ${gustMargin} km/h avant 54` : `Dépasse 54 de +${Math.abs(gustMargin)} km/h`}
+                        {!activeHour ? (
+                          <span className={`is-wind-${dayMaxGustSeverity}`}> · Max {weather.maxGustsDay}</span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="dlp-wind-hero-aside">
+                      <div className="dlp-wind-aside-item">
+                        <span className="dlp-wind-label">Vent constant</span>
+                        <span className={`dlp-wind-aside-val is-wind-${displayedConstantSeverity}`}>
+                          {displayedWind} <small>km/h</small>
+                        </span>
+                        {!activeHour && (
+                          <span className="dlp-wind-sub">Max {weather.maxWindDay} km/h</span>
+                        )}
+                      </div>
+
+                      <div className={`dlp-wind-aside-item dlp-wind-metric-dir is-wind-${displayedSeverity}`}>
+                        <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
+                          <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
+                          <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
+                          <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                          <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                          <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                          <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
+                            <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
+                          </g>
+                        </svg>
+                        <div className="dlp-wind-dir-text">
+                          <span className="dlp-wind-label">Direction</span>
+                          <span className="dlp-wind-aside-dir">{displayedDir.cardinal} → {displayedDir.blowCardinal}</span>
+                          <span className="dlp-wind-sub">{displayedDir.deg}°</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="dlp-weather-secondary-strip">
+                    <span className="dlp-sec-item is-strong">
+                      <span aria-hidden="true">{displayedIcon}</span>
+                      <span>{displayedTemp}°C</span>
+                      <span className="dlp-sec-label">{displayedLabel}</span>
+                    </span>
+                    <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                    <span className="dlp-sec-item">
+                      <strong className="dlp-cockpit-rh-val">{displayedHumidity}%</strong> HR
+                    </span>
+                    <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                    <span className="dlp-sec-item">{weather.tempMin}° / {weather.tempMax}°</span>
+                    {activeHour && activeHour.pop > 0 && (
+                      <>
+                        <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                        <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
+                      </>
+                    )}
+                    <span className="dlp-sec-city">
+                      <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                      <span className="dlp-sec-item is-muted">Chessy</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <WindGustSparkline
+              slots={weather.hourly}
+              selectedTimeStr={selectedHourStr}
+              onSelectSlot={(ts) => {
+                setSelectedHourStr(ts);
+                if (ts && weatherScrollRef.current) {
+                  const target = weatherScrollRef.current.querySelector(`[data-testid="weather-hour-${ts.replace(':', '')}"]`);
+                  if (target) target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+              }}
+            />
+
+            <div className="dlp-weather-scroll-container">
+              <div
+                ref={weatherScrollRef}
+                className="dlp-weather-hourly-track"
+                data-testid="dlp-weather-hourly-track"
+                role="region"
+                aria-label="Défilement météo par tranche de 30 minutes"
+              >
+                {weather.hourly.map((hItem) => {
+                  const isSelected = selectedHourStr === hItem.timeStr;
+                  const hDir = formatWindDirection(hItem.windDirection);
+                  const hSev = getWindSeverity(hItem.windSpeed, hItem.windGusts);
+                  const hConstSev = getWindSeverity(hItem.windSpeed, hItem.windSpeed);
+                  return (
+                    <button
+                      key={hItem.timeStr}
+                      type="button"
+                      className={`dlp-hour-card ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
+                      data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
+                      title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Humidité ${hItem.humidity}% · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h (${hDir.fullLabel} ${hDir.deg}° → ${hDir.blowCardinal})`}
+                    >
+                      <span className="dlp-hour-time">{hItem.timeStr}</span>
+                      {hItem.isCurrentHour && <span className="dlp-hour-now-badge">Actuel</span>}
+                      <span className="dlp-hour-icon" aria-hidden="true">
+                        {hItem.weatherIcon}
+                      </span>
+                      <span className="dlp-hour-temp">{hItem.temp}°</span>
+                      <span className="dlp-hour-humidity" title="Humidité relative">
+                        {hItem.humidity}% HR
+                      </span>
+                      {hItem.pop > 0 && (
+                        <span className="dlp-hour-pop" title="Risque de pluie">
+                          💧{hItem.pop}%
+                        </span>
+                      )}
+                      <div className="dlp-hour-wind-block">
+                        <span className={`dlp-hour-wind is-wind-${hConstSev}`}>{hItem.windSpeed} km/h</span>
+                        <span className={`dlp-hour-gust is-wind-${hSev}`}>Raf. {hItem.windGusts}</span>
+                        <span className="dlp-hour-dir">
+                          <WindArrowSvg blowDeg={hDir.blowDeg} size={10} />
+                          {hDir.cardinal}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 const DlpShowsPanel = memo(function DlpShowsPanel({
   records,
   onJumpToScene,
@@ -597,7 +989,6 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
   const [myProfile] = useMyProfile();
   const [shows, setShows] = useState<DlpShow[]>([]);
   const [parkHours, setParkHours] = useState<DlpParkHours>({ disneyland: '09:30 - 23:00', adventureWorld: '09:30 - 21:00' });
-  const [weather, setWeather] = useState<DailyWeatherSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [isOffline, setIsOffline] = useState(false);
@@ -613,16 +1004,11 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
       return next;
     });
   };
-  const [selectedHourStr, setSelectedHourStr] = useState<string | null>(null);
   const [previewTeamDate, setPreviewTeamDate] = useState<string | null>(null);
-  const [weatherCollapsed, setWeatherCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem('sfx_dlp_weather_collapsed') === 'true'; } catch { return false; }
-  });
   const [nowMin, setNowMin] = useState<number>(() => {
     const n = new Date();
     return n.getHours() * 60 + n.getMinutes();
   });
-  const weatherScrollRef = useRef<HTMLDivElement>(null);
   const lastFetchedAtRef = useRef<number>(0);
 
   useEffect(() => {
@@ -633,30 +1019,17 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
     return () => clearInterval(iv);
   }, []);
 
-  const toggleWeatherCollapse = () => {
-    setWeatherCollapsed(prev => {
-      const next = !prev;
-      try { localStorage.setItem('sfx_dlp_weather_collapsed', String(next)); } catch { }
-      return next;
-    });
-  };
-
   const loadData = useCallback(async (forceRefresh = false, silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [showsData, weatherData] = await Promise.all([
-        fetchDlpShows(forceRefresh),
-        fetchDlpWeather(forceRefresh),
-      ]);
+      const showsData = await fetchDlpShows(forceRefresh);
       setShows(showsData.shows);
       if (showsData.parkHours) setParkHours(showsData.parkHours);
       setLastUpdated(showsData.lastUpdated);
       setIsOffline(showsData.isOffline);
-      setWeather(weatherData);
       lastFetchedAtRef.current = Date.now();
       if (forceRefresh && !silent) {
-        setSelectedHourStr(null);
-        showToast({ tone: 'success', message: 'Horaires et météo actualisés', durationMs: 2400 });
+        showToast({ tone: 'success', message: 'Horaires des spectacles actualisés', durationMs: 2200 });
       }
     } finally {
       if (!silent) setLoading(false);
@@ -691,37 +1064,6 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [loadData]);
-
-  // Horizontal mouse-wheel scroll for desktop on hourly weather bar
-  useEffect(() => {
-    const el = weatherScrollRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY !== 0) {
-        const maxScroll = el.scrollWidth - el.clientWidth;
-        if ((e.deltaY > 0 && el.scrollLeft < maxScroll) || (e.deltaY < 0 && el.scrollLeft > 0)) {
-          e.preventDefault();
-          el.scrollLeft += e.deltaY;
-        }
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [weather, weatherCollapsed]);
-
-  // Auto-scroll hourly weather bar to current hour after load
-  useEffect(() => {
-    if (!weather || weatherCollapsed) return;
-    const timer = setTimeout(() => {
-      if (weatherScrollRef.current) {
-        const curEl = weatherScrollRef.current.querySelector('.dlp-hour-card.is-current');
-        if (curEl) {
-          curEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        }
-      }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [weather, weatherCollapsed]);
 
   const parkShows = useMemo(
     () => (parkFilter === 'ALL' ? shows : shows.filter(s => s.park === parkFilter)),
@@ -795,22 +1137,6 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
     });
   }, [parkShows, tabFilter, onlyMyShows, myShowIds]);
 
-  const activeHour = weather && selectedHourStr
-    ? weather.hourly.find(h => h.timeStr === selectedHourStr) || null
-    : null;
-
-  const displayedTemp = activeHour ? activeHour.temp : weather?.currentTemp ?? 0;
-  const displayedHumidity = activeHour ? activeHour.humidity : weather?.currentHumidity ?? 0;
-  const displayedLabel = activeHour ? activeHour.weatherLabel : weather?.currentLabel ?? '';
-  const displayedIcon = activeHour ? activeHour.weatherIcon : weather?.currentIcon ?? '';
-  const displayedWind = activeHour ? activeHour.windSpeed : weather?.currentWind ?? 0;
-  const displayedGusts = activeHour ? activeHour.windGusts : weather?.currentGusts ?? 0;
-  const displayedDir = formatWindDirection(activeHour ? activeHour.windDirection : weather?.currentWindDir ?? 0);
-  const displayedSeverity = getWindSeverity(displayedWind, displayedGusts);
-  const displayedConstantSeverity = getWindSeverity(displayedWind, displayedWind);
-  const dayMaxGustSeverity = weather ? getWindSeverity(weather.maxWindDay, weather.maxGustsDay) : 'calm';
-  const windPeakAlert = getDailyWindPeakAlert(weather);
-
   return (
     <div className="dlp-shows-view animate-fade-in" data-testid="panel-dlp-shows">
       {/* Hero Header Card */}
@@ -839,7 +1165,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
             </div>
             <div style={{ minWidth: 0 }}>
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--fg)', letterSpacing: '-0.02em' }}>
-                Shows &amp; Météo
+                Shows
               </h2>
               <div style={{ fontSize: 12, color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 3, flexWrap: 'wrap' }}>
                 <span className="ma3-clock-dot" style={{ width: 7, height: 7 }} />
@@ -849,31 +1175,15 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                   <span>Auto 10 min</span>
                 </span>
                 <span style={{ opacity: 0.55 }}>·</span>
-                <span>
-                  Shows :{' '}
-                  <a
-                    href="https://themeparks.wiki"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
-                  >
-                    ThemeParks Wiki
-                  </a>
-                </span>
-                <span style={{ opacity: 0.55 }}>·</span>
-                <span>
-                  Météo :{' '}
-                  <a
-                    href="https://open-meteo.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open-Meteo (modèles Météo-France AROME / ECMWF)"
-                    style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
-                  >
-                    Open-Meteo
-                  </a>
-                </span>
-                {(isOffline || weather?.isOffline) && (
+                <a
+                  href="https://themeparks.wiki"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
+                >
+                  ThemeParks Wiki
+                </a>
+                {isOffline && (
                   <span style={{ color: 'var(--amber)', fontWeight: 700 }}>· Mode secours</span>
                 )}
               </div>
@@ -885,7 +1195,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
             className="btn-refresh-dlp"
             onClick={() => loadData(true)}
             disabled={loading}
-            title="Forcer le rafraîchissement des horaires et de la météo"
+            title="Forcer le rafraîchissement des horaires"
           >
             <svg
               width="14"
@@ -903,241 +1213,6 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
             <span>{loading ? 'Chargement…' : 'Actualiser'}</span>
           </button>
         </div>
-
-        {/* Weather & Wind Telemetry Section (Collapsible) */}
-        {weather && (
-          <div className={`dlp-weather-section ${weatherCollapsed ? 'is-collapsed' : ''}`} data-testid="dlp-weather-widget">
-            <div className="dlp-weather-top-bar">
-              <div className="dlp-weather-top-summary">
-                {weatherCollapsed ? (
-                  <>
-                    <span aria-hidden="true">{displayedIcon}</span>
-                    <strong>{displayedTemp}°C</strong>
-                    <span className="dlp-weather-top-sep">·</span>
-                    <span className={`dlp-weather-top-wind is-wind-${displayedSeverity}`}>
-                      💨 {displayedWind} / {displayedGusts} km/h
-                    </span>
-                    <span className="dlp-weather-top-dir" title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}>
-                      <WindArrowSvg blowDeg={displayedDir.blowDeg} size={11} />
-                      {displayedDir.cardinal}
-                    </span>
-                    <span className="dlp-weather-top-humidity" title="Humidité relative">
-                      {displayedHumidity}% HR
-                    </span>
-                  </>
-                ) : (
-                  <span className="dlp-weather-section-label">Météo &amp; Vent · Disneyland Paris</span>
-                )}
-                {activeHour && (
-                  <span className="dlp-weather-preview-pill">Prévision {activeHour.timeStr}</span>
-                )}
-                {windPeakAlert && (
-                  <button
-                    type="button"
-                    className={`dlp-wind-peak-pill is-wind-${windPeakAlert.severity}`}
-                    data-testid="dlp-wind-peak-pill"
-                    onClick={() => {
-                      if (weatherCollapsed) {
-                        setWeatherCollapsed(false);
-                        try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
-                      }
-                      setSelectedHourStr(windPeakAlert.timeStr || null);
-                    }}
-                    title={`Pic de vent ${windPeakAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'} prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
-                  >
-                    <span aria-hidden="true">⚠</span>
-                    <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel}</span>
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {activeHour && (
-                  <button
-                    type="button"
-                    className="dlp-weather-live-reset"
-                    onClick={() => setSelectedHourStr(null)}
-                    title="Revenir aux conditions actuelles"
-                  >
-                    ↺ Direct
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="dlp-weather-toggle-btn"
-                  onClick={toggleWeatherCollapse}
-                  aria-expanded={!weatherCollapsed}
-                >
-                  {weatherCollapsed ? 'Météo ▾' : 'Masquer ▴'}
-                </button>
-              </div>
-            </div>
-
-            <div className={`accordion-collapse ${!weatherCollapsed ? 'is-open' : ''}`} aria-hidden={weatherCollapsed}>
-              <div className="accordion-collapse-inner">
-                <div className="dlp-weather-expanded-body is-cockpit is-wind-first">
-                  {(() => {
-                    const gustMargin = 54 - displayedGusts;
-                    const gaugePct = Math.min(100, Math.round((displayedGusts / 66) * 100));
-                    const limitPct = Math.round((54 / 66) * 100);
-                    return (
-                      <div
-                        className={`dlp-weather-hero is-wind-first is-wind-${displayedSeverity}`}
-                        data-testid="dlp-wind-panel"
-                        title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
-                      >
-                        <div className="dlp-wind-hero-grid">
-                          <div className="dlp-wind-hero-primary">
-                            <div className="dlp-wind-hero-head">
-                              <span className="dlp-wind-label">Rafales</span>
-                              {activeHour ? (
-                                <span className="dlp-cockpit-mode-tag is-preview">Prévision {activeHour.timeStr}</span>
-                              ) : (
-                                <span className="dlp-cockpit-mode-tag">Direct</span>
-                              )}
-                            </div>
-                            <div className={`dlp-wind-hero-gust-val is-wind-${displayedSeverity}`}>
-                              <span>{displayedGusts}</span>
-                              <small>km/h</small>
-                            </div>
-                            <div className="dlp-margin-gauge is-hero" aria-hidden="true">
-                              <div className={`dlp-margin-gauge-fill is-wind-${displayedSeverity}`} style={{ width: `${gaugePct}%` }} />
-                              <span className="dlp-margin-gauge-limit" style={{ left: `${limitPct}%` }} />
-                            </div>
-                            <div className={`dlp-margin-caption ${gustMargin < 0 ? 'is-over' : ''}`}>
-                              {gustMargin >= 0 ? `Marge ${gustMargin} km/h avant 54` : `Dépasse 54 de +${Math.abs(gustMargin)} km/h`}
-                              {!activeHour ? (
-                                <span className={`is-wind-${dayMaxGustSeverity}`}> · Max {weather.maxGustsDay}</span>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <div className="dlp-wind-hero-aside">
-                            <div className="dlp-wind-aside-item">
-                              <span className="dlp-wind-label">Vent constant</span>
-                              <span className={`dlp-wind-aside-val is-wind-${displayedConstantSeverity}`}>
-                                {displayedWind} <small>km/h</small>
-                              </span>
-                              {!activeHour && (
-                                <span className="dlp-wind-sub">Max {weather.maxWindDay} km/h</span>
-                              )}
-                            </div>
-
-                            <div className={`dlp-wind-aside-item dlp-wind-metric-dir is-wind-${displayedSeverity}`}>
-                              <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
-                                <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
-                                <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
-                                <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                                <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                                <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                                <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
-                                  <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
-                                </g>
-                              </svg>
-                              <div className="dlp-wind-dir-text">
-                                <span className="dlp-wind-label">Direction</span>
-                                <span className="dlp-wind-aside-dir">{displayedDir.cardinal} → {displayedDir.blowCardinal}</span>
-                                <span className="dlp-wind-sub">{displayedDir.deg}°</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="dlp-weather-secondary-strip">
-                          <span className="dlp-sec-item is-strong">
-                            <span aria-hidden="true">{displayedIcon}</span>
-                            <span>{displayedTemp}°C</span>
-                            <span className="dlp-sec-label">{displayedLabel}</span>
-                          </span>
-                          <span className="dlp-sec-dot" aria-hidden="true">·</span>
-                          <span className="dlp-sec-item">
-                            <strong className="dlp-cockpit-rh-val">{displayedHumidity}%</strong> HR
-                          </span>
-                          <span className="dlp-sec-dot" aria-hidden="true">·</span>
-                          <span className="dlp-sec-item">{weather.tempMin}° / {weather.tempMax}°</span>
-                          {activeHour && activeHour.pop > 0 && (
-                            <>
-                              <span className="dlp-sec-dot" aria-hidden="true">·</span>
-                              <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
-                            </>
-                          )}
-                          <span className="dlp-sec-city">
-                            <span className="dlp-sec-dot" aria-hidden="true">·</span>
-                            <span className="dlp-sec-item is-muted">Chessy</span>
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Gust Sparkline with 50 / 54 km/h thresholds */}
-                  <WindGustSparkline
-                    slots={weather.hourly}
-                    selectedTimeStr={selectedHourStr}
-                    onSelectSlot={(ts) => {
-                      setSelectedHourStr(ts);
-                      if (ts && weatherScrollRef.current) {
-                        const target = weatherScrollRef.current.querySelector(`[data-testid="weather-hour-${ts.replace(':', '')}"]`);
-                        if (target) target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                      }
-                    }}
-                  />
-
-                  {/* Hourly Weather Scroller (clickable to inspect each hour's wind & forecast) */}
-                  <div className="dlp-weather-scroll-container">
-                    <div
-                      ref={weatherScrollRef}
-                      className="dlp-weather-hourly-track"
-                      data-testid="dlp-weather-hourly-track"
-                      role="region"
-                      aria-label="Défilement météo par tranche de 30 minutes"
-                    >
-                      {weather.hourly.map((hItem) => {
-                        const isSelected = selectedHourStr === hItem.timeStr;
-                        const hDir = formatWindDirection(hItem.windDirection);
-                        const hSev = getWindSeverity(hItem.windSpeed, hItem.windGusts);
-                        const hConstSev = getWindSeverity(hItem.windSpeed, hItem.windSpeed);
-                        return (
-                          <button
-                            key={hItem.timeStr}
-                            type="button"
-                            className={`dlp-hour-card ${hItem.isCurrentHour ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${hItem.isPast && !isSelected ? 'is-past' : ''}`}
-                            data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
-                            aria-pressed={isSelected}
-                            onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
-                            title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Humidité ${hItem.humidity}% · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h (${hDir.fullLabel} ${hDir.deg}° → ${hDir.blowCardinal})`}
-                          >
-                            <span className="dlp-hour-time">{hItem.timeStr}</span>
-                            {hItem.isCurrentHour && <span className="dlp-hour-now-badge">Actuel</span>}
-                            <span className="dlp-hour-icon" aria-hidden="true">
-                              {hItem.weatherIcon}
-                            </span>
-                            <span className="dlp-hour-temp">{hItem.temp}°</span>
-                            <span className="dlp-hour-humidity" title="Humidité relative">
-                              {hItem.humidity}% HR
-                            </span>
-                            {hItem.pop > 0 && (
-                              <span className="dlp-hour-pop" title="Risque de pluie">
-                                💧{hItem.pop}%
-                              </span>
-                            )}
-                            <div className="dlp-hour-wind-block">
-                              <span className={`dlp-hour-wind is-wind-${hConstSev}`}>{hItem.windSpeed} km/h</span>
-                              <span className={`dlp-hour-gust is-wind-${hSev}`}>Raf. {hItem.windGusts}</span>
-                              <span className="dlp-hour-dir">
-                                <WindArrowSvg blowDeg={hDir.blowDeg} size={10} />
-                                {hDir.cardinal}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Park Hours of the Day Bar (clean inline dots) */}
         <div className="dlp-park-hours-bar is-calm">
@@ -2039,8 +2114,10 @@ export default function App() {
 
   const homeWindAlert = useMemo(() => getDailyWindPeakAlert(homeWeather), [homeWeather]);
   const openWeatherPanel = useCallback(() => {
-    try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
-    setTab('shows');
+    setTab(curr => {
+      if (curr === 'recherche' || curr === 'daily') setPreviousTab(curr);
+      return 'weather';
+    });
   }, []);
 
   const sidebarDailyScenes = useMemo(() => {
@@ -2100,7 +2177,7 @@ export default function App() {
   useHistoryBack(showResetConfirm, () => setShowResetConfirm(false));
   useHistoryBack(showLegalMentions, () => setShowLegalMentions(false));
   useHistoryBack(showBugModal, () => setShowBugModal(false));
-  useHistoryBack(tab === 'shows', () => setTab(previousTab || 'daily'));
+  useHistoryBack(tab === 'shows' || tab === 'weather', () => setTab(previousTab || 'daily'));
 
   // PWA Installation state and hooks (adaptive iPhone / Android / Mac / Windows)
   const [pwaPrompt, setPwaPrompt] = useState<any>(null);
@@ -2507,7 +2584,7 @@ export default function App() {
     );
   }
 
-  if (records.length === 0 && tab !== 'shows') {
+  if (records.length === 0 && tab !== 'shows' && tab !== 'weather') {
     return (
       <div
         className={`apple-landing-wrapper ${drag ? 'is-fullpage-drag' : ''}`}
@@ -2575,14 +2652,30 @@ export default function App() {
               <button
                 type="button"
                 className="landing-shows-btn"
-                onClick={openWeatherPanel}
-                title="Ouvrir les horaires des spectacles et la météo en direct"
+                onClick={() => setTab('shows')}
+                title="Ouvrir les horaires des spectacles"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
-                <span>Shows &amp; Météo</span>
+                <span>Shows</span>
+              </button>
+              <button
+                type="button"
+                className={`landing-shows-btn landing-weather-btn ${homeWindAlert ? `is-wind-${homeWindAlert.severity}` : ''}`}
+                onClick={openWeatherPanel}
+                title="Ouvrir la météo et le vent en direct"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9.59 4.59A2 2 0 1 1 11 8H2" />
+                  <path d="M12.59 19.41A2 2 0 1 0 14 16H2" />
+                  <path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2" />
+                </svg>
+                <span>Météo</span>
+                {homeWindAlert && (
+                  <span className={`tab-wind-alert-dot is-wind-${homeWindAlert.severity}`} aria-hidden="true" />
+                )}
                 {homeWeather && (
                   <span className="landing-shows-meta">
                     · {homeWeather.currentTemp}° · {homeWeather.currentWind}/{homeWeather.currentGusts} km/h
@@ -3029,7 +3122,7 @@ export default function App() {
             >
               <IconCalendar />
               <span className="tab-label-full">Vue globale</span>
-              <span className="tab-label-short">Vue globale</span>
+              <span className="tab-label-short">Global</span>
             </button>
             <button
               role="tab"
@@ -3037,7 +3130,7 @@ export default function App() {
               className="sidebar-shows-tab"
               data-testid="tab-shows"
               onClick={() => {
-                if (tab !== 'shows') setPreviousTab(tab);
+                if (tab === 'recherche' || tab === 'daily') setPreviousTab(tab);
                 setTab('shows');
               }}
             >
@@ -3045,8 +3138,34 @@ export default function App() {
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
-              <span className="tab-label-full">Shows &amp; Météo</span>
-              <span className="tab-label-short">Shows &amp; Météo</span>
+              <span className="tab-label-full">Shows</span>
+              <span className="tab-label-short">Shows</span>
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'weather'}
+              className="sidebar-weather-tab"
+              data-testid="tab-weather"
+              onClick={() => {
+                if (tab === 'recherche' || tab === 'daily') setPreviousTab(tab);
+                setTab('weather');
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9.59 4.59A2 2 0 1 1 11 8H2" />
+                <path d="M12.59 19.41A2 2 0 1 0 14 16H2" />
+                <path d="M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2" />
+              </svg>
+              <span className="tab-label-full">Météo</span>
+              <span className="tab-label-short">Météo</span>
+              {homeWindAlert && (
+                <span className={`tab-wind-alert-dot is-wind-${homeWindAlert.severity}`} aria-hidden="true" />
+              )}
+              {homeWeather && (
+                <span className={`sidebar-weather-badge is-wind-${getWindSeverity(homeWeather.currentWind, homeWeather.currentGusts)}`}>
+                  {homeWeather.currentGusts} km/h
+                </span>
+              )}
             </button>
           </nav>
         </div>
@@ -3127,6 +3246,8 @@ export default function App() {
                 setJumpSceneReq({ scene: sceneKey, seq: Date.now() });
               }}
             />
+          ) : tab === 'weather' ? (
+            <DlpWeatherPanel initialWeather={homeWeather} />
           ) : records.length === 0 ? (
             <EmptyAllPanel />
           ) : tab === 'recherche' ? (
