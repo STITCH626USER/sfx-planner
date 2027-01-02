@@ -2077,6 +2077,12 @@ export default function App() {
 
   const [loading, setLoading] = useState(false);
   const [fireworkTrigger, setFireworkTrigger] = useState(0);
+  const [finaleTrigger, setFinaleTrigger] = useState(0);
+  const [pyroPhase, setPyroPhase] = useState<'idle' | 'rumble' | 'wrecked' | 'restoring'>('idle');
+  const [pyroFlash, setPyroFlash] = useState(false);
+  const fireworksTapTimesRef = useRef<number[]>([]);
+  const wreckedElsRef = useRef<HTMLElement[]>([]);
+  const pyroTimersRef = useRef<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [errorHint, setErrorHint] = useState<'safari' | null>(null);
   const [drag, setDrag] = useState(false);
@@ -2119,6 +2125,148 @@ export default function App() {
       return 'weather';
     });
   }, []);
+
+  const clearPyroTimers = useCallback(() => {
+    for (const id of pyroTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    pyroTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => clearPyroTimers();
+  }, [clearPyroTimers]);
+
+  const handleFireworksLaunch = useCallback(() => {
+    setFireworkTrigger(t => t + 1);
+    if (pyroPhase === 'wrecked' || pyroPhase === 'restoring') return;
+
+    const now = Date.now();
+    const recent = fireworksTapTimesRef.current.filter(ts => now - ts < 6000);
+    recent.push(now);
+    fireworksTapTimesRef.current = recent;
+    const count = recent.length;
+
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    if (count === 4) {
+      setPyroPhase('idle');
+      window.requestAnimationFrame(() => setPyroPhase('rumble'));
+      showToast({ tone: 'warn', message: '⚠️ Attention à la charge pyro…', durationMs: 1800 });
+      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 480);
+      pyroTimersRef.current.push(tid);
+      return;
+    }
+    if (count === 5) {
+      setPyroPhase('idle');
+      window.requestAnimationFrame(() => setPyroPhase('rumble'));
+      showToast({ tone: 'warn', message: '🔥 Surcharge sur le pupitre SFX !', durationMs: 1800 });
+      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 520);
+      pyroTimersRef.current.push(tid);
+      return;
+    }
+    if (count === 6) {
+      setPyroPhase('idle');
+      window.requestAnimationFrame(() => setPyroPhase('rumble'));
+      showToast({ tone: 'error', message: '💥 3… 2… 1… TROP TARD !', durationMs: 1800 });
+      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 520);
+      pyroTimersRef.current.push(tid);
+      return;
+    }
+    if (count >= 7) {
+      clearPyroTimers();
+      fireworksTapTimesRef.current = [];
+      setFinaleTrigger(t => t + 1);
+      setPyroFlash(true);
+      const flashTid = window.setTimeout(() => setPyroFlash(false), 560);
+      pyroTimersRef.current.push(flashTid);
+
+      const root = document.querySelector<HTMLElement>('[data-testid="app-root"]');
+      const selector = [
+        'header',
+        '.landing-split-copy',
+        '.landing-drop-frame',
+        '.apple-legal-notice',
+        '.home-wind-alert-wrap',
+        '.sidebar-sources-block',
+        '.sidebar-nav-block',
+        '.sidebar-scenes-panel',
+        '.dlp-view-card',
+        '.dlp-show-card',
+        '.modern-daily-header',
+        '.scene-card',
+        '.timeline-card',
+        '.emp-card',
+        '.search-wrap',
+        '.card',
+        '.app-footer-notice',
+      ].join(', ');
+
+      const targets: HTMLElement[] = [];
+      if (root) {
+        const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector));
+        const seenSet = new Set(candidates);
+        for (const el of candidates) {
+          if (el.closest('.pyro-wreck-overlay') || el.closest('.pyro-shockwave-flash')) continue;
+          let hasMatchedAncestor = false;
+          let parent = el.parentElement;
+          while (parent && parent !== root) {
+            if (seenSet.has(parent)) {
+              hasMatchedAncestor = true;
+              break;
+            }
+            parent = parent.parentElement;
+          }
+          if (hasMatchedAncestor) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+
+          const randX = Math.round((Math.random() - 0.5) * 90);
+          const randY = Math.round(130 + Math.random() * 240);
+          const sign = Math.random() < 0.5 ? -1 : 1;
+          const randRot = Math.round(sign * (9 + Math.random() * 26));
+          const randDelay = Math.round(Math.random() * 220);
+
+          el.style.setProperty('--wreck-x', `${randX}px`);
+          el.style.setProperty('--wreck-y', `${randY}px`);
+          el.style.setProperty('--wreck-rot', `${randRot}deg`);
+          el.style.setProperty('--wreck-delay', `${randDelay}ms`);
+          el.classList.remove('pyro-restoring-el');
+          el.classList.add('pyro-wrecked-el');
+          targets.push(el);
+        }
+      }
+      wreckedElsRef.current = targets;
+      setPyroPhase('wrecked');
+    }
+  }, [pyroPhase, clearPyroTimers]);
+
+  const handleRepairPyro = useCallback(() => {
+    clearPyroTimers();
+    const els = wreckedElsRef.current;
+    for (const el of els) {
+      el.classList.remove('pyro-wrecked-el');
+      el.classList.add('pyro-restoring-el');
+    }
+    setPyroPhase('restoring');
+    const tid = window.setTimeout(() => {
+      for (const el of els) {
+        el.classList.remove('pyro-restoring-el');
+        el.style.removeProperty('--wreck-x');
+        el.style.removeProperty('--wreck-y');
+        el.style.removeProperty('--wreck-rot');
+        el.style.removeProperty('--wreck-delay');
+      }
+      wreckedElsRef.current = [];
+      fireworksTapTimesRef.current = [];
+      setPyroPhase('idle');
+      showToast({ tone: 'success', message: '✨ Décor réparé ! On y va plus doux sur la pyro.', durationMs: 2600 });
+    }, 640);
+    pyroTimersRef.current.push(tid);
+  }, [clearPyroTimers]);
+
+  useEscapeKey(pyroPhase === 'wrecked', handleRepairPyro);
 
   const sidebarDailyScenes = useMemo(() => {
     if (!dailyDate) return [];
@@ -2587,7 +2735,7 @@ export default function App() {
   if (records.length === 0 && tab !== 'shows' && tab !== 'weather') {
     return (
       <div
-        className={`apple-landing-wrapper ${drag ? 'is-fullpage-drag' : ''}`}
+        className={`apple-landing-wrapper ${drag ? 'is-fullpage-drag' : ''} ${pyroPhase === 'rumble' ? 'is-pyro-rumble' : ''} ${pyroPhase === 'wrecked' ? 'is-pyro-wrecked' : ''}`}
         data-testid="app-root"
         onDragEnter={(e) => {
           if (!e.dataTransfer?.types?.includes('Files')) return;
@@ -2633,7 +2781,8 @@ export default function App() {
             </button>
           </div>
         )}
-        <FireworksCanvas triggerCount={fireworkTrigger} />
+        <FireworksCanvas triggerCount={fireworkTrigger} finaleTrigger={finaleTrigger} />
+        {pyroFlash && <div className="pyro-shockwave-flash" aria-hidden="true" />}
 
         {/* Navigation Bar */}
         <header className="apple-navbar">
@@ -2901,7 +3050,8 @@ export default function App() {
           />
         )}
 
-        <FireworksLaunchButton onLaunch={() => setFireworkTrigger(t => t + 1)} />
+        {pyroPhase !== 'wrecked' && <FireworksLaunchButton onLaunch={handleFireworksLaunch} />}
+        {pyroPhase === 'wrecked' && <PyroWreckOverlay onRepair={handleRepairPyro} />}
         <ToastHost />
       </div>
     );
@@ -2911,7 +3061,10 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell" data-testid="app-root">
+    <div
+      className={`app-shell ${pyroPhase === 'rumble' ? 'is-pyro-rumble' : ''} ${pyroPhase === 'wrecked' ? 'is-pyro-wrecked' : ''}`}
+      data-testid="app-root"
+    >
       {adminBypass && (
         <div className="standby-admin-banner">
           <span>⚠️ <strong>Mode Dérogation Admin</strong> · L'application est en veille pour les autres utilisateurs</span>
@@ -2929,7 +3082,8 @@ export default function App() {
         <div className="smoke-cloud smoke-cloud-2" />
         <div className="smoke-cloud smoke-cloud-3" />
       </div>
-      <FireworksCanvas triggerCount={fireworkTrigger} />
+      <FireworksCanvas triggerCount={fireworkTrigger} finaleTrigger={finaleTrigger} />
+      {pyroFlash && <div className="pyro-shockwave-flash" aria-hidden="true" />}
       <aside className="app-sidebar">
         <header className="app-header">
           <div className="app-header-left">
@@ -3289,9 +3443,10 @@ export default function App() {
             </div>
           </div>
         </footer>
-        <FireworksLaunchButton onLaunch={() => setFireworkTrigger(t => t + 1)} />
+        {pyroPhase !== 'wrecked' && <FireworksLaunchButton onLaunch={handleFireworksLaunch} />}
         <ScrollToTop />
       </main>
+      {pyroPhase === 'wrecked' && <PyroWreckOverlay onRepair={handleRepairPyro} />}
 
       {showResetConfirm && (
         <div className="export-overlay" data-testid="reset-confirm-overlay" onClick={() => { setResetIncludePrefs(false); setShowResetConfirm(false); }}>
@@ -7423,7 +7578,29 @@ function FireworksLaunchButton({ onLaunch }: { onLaunch: () => void }) {
   );
 }
 
-function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
+function PyroWreckOverlay({ onRepair }: { onRepair: () => void }) {
+  return (
+    <div className="pyro-wreck-overlay" data-testid="pyro-wreck-overlay" role="dialog" aria-modal="true" aria-labelledby="pyro-wreck-title">
+      <div className="pyro-wreck-card">
+        <div className="pyro-wreck-emoji" aria-hidden="true">💥</div>
+        <h3 id="pyro-wreck-title" className="pyro-wreck-title">Oups ! Surcharge pyrotechnique</h3>
+        <p className="pyro-wreck-desc">
+          Tu as mis trop de poudre sur le pupitre SFX… tout le décor s’est effondré ! (Tes plannings sont intacts.)
+        </p>
+        <button
+          type="button"
+          className="pyro-repair-btn"
+          data-testid="btn-pyro-repair"
+          onClick={onRepair}
+        >
+          🔧 Réparer l’application
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function FireworksCanvas({ triggerCount, finaleTrigger = 0 }: { triggerCount: number; finaleTrigger?: number }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FireworkParticle[]>([]);
   const rocketsRef = useRef<FireworkRocket[]>([]);
@@ -7576,6 +7753,25 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
       }
     };
   }, [triggerCount, spawnRocket]);
+
+  useEffect(() => {
+    if (finaleTrigger <= 0) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    spawnRocket();
+    spawnRocket();
+    spawnRocket();
+    let count = 14;
+    const finaleTimer = window.setInterval(() => {
+      spawnRocket();
+      count--;
+      if (count <= 0) window.clearInterval(finaleTimer);
+    }, 80);
+
+    return () => {
+      window.clearInterval(finaleTimer);
+    };
+  }, [finaleTrigger, spawnRocket]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

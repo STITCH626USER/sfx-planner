@@ -18379,3 +18379,148 @@ nav.seg button[aria-selected="true"] {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   PYRO OVERLOAD EASTER EGG (rumble -> bang -> collapse -> spring repair)
+   ========================================================================== */
+@keyframes pyroRumble {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-4px, 2px, 0) rotate(-0.35deg); }
+  30% { transform: translate3d(5px, -3px, 0) rotate(0.4deg); }
+  45% { transform: translate3d(-5px, -2px, 0) rotate(-0.3deg); }
+  60% { transform: translate3d(4px, 3px, 0) rotate(0.3deg); }
+  75% { transform: translate3d(-3px, 1px, 0) rotate(-0.2deg); }
+}
+
+@keyframes pyroBangShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-10px, 6px, 0) rotate(-0.9deg); }
+  26% { transform: translate3d(11px, -7px, 0) rotate(1deg); }
+  42% { transform: translate3d(-8px, -5px, 0) rotate(-0.7deg); }
+  58% { transform: translate3d(7px, 5px, 0) rotate(0.6deg); }
+  74% { transform: translate3d(-4px, 3px, 0) rotate(-0.3deg); }
+}
+
+@keyframes pyroShockwave {
+  0% { opacity: 0.92; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+@keyframes pyroOverlayIn {
+  0% { opacity: 0; transform: translateY(16px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.is-pyro-rumble {
+  animation: pyroRumble 0.42s ease-in-out both;
+}
+
+.is-pyro-wrecked {
+  overflow-x: hidden !important;
+  animation: pyroBangShake 0.46s ease-out both;
+}
+
+.pyro-shockwave-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  background: radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.92) 0%, rgba(251, 191, 36, 0.55) 35%, rgba(239, 68, 68, 0.25) 65%, transparent 100%);
+  animation: pyroShockwave 0.55s ease-out forwards;
+}
+
+.pyro-wrecked-el {
+  transition:
+    transform 0.85s cubic-bezier(0.55, 0.06, 0.68, 0.19) var(--wreck-delay, 0ms),
+    opacity 0.55s ease var(--wreck-delay, 0ms) !important;
+  transform: translate3d(var(--wreck-x, 0px), var(--wreck-y, 220px), 0) rotate(var(--wreck-rot, 14deg)) !important;
+  pointer-events: none !important;
+  will-change: transform;
+}
+
+.pyro-restoring-el {
+  transition: transform 0.62s cubic-bezier(0.22, 1.24, 0.36, 1) !important;
+  transform: none !important;
+}
+
+.pyro-wreck-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.pyro-wreck-card {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 390px;
+  padding: 28px 24px 24px;
+  border-radius: 24px;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.90);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: pyroOverlayIn 0.42s cubic-bezier(0.22, 1.24, 0.36, 1) 0.35s both;
+}
+
+:root[data-theme="light"] .pyro-wreck-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(217, 119, 6, 0.45);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.2);
+}
+
+.pyro-wreck-emoji {
+  font-size: 46px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.pyro-wreck-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.pyro-wreck-desc {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--fg-muted);
+}
+
+.pyro-repair-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 22px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  box-shadow: 0 10px 26px rgba(217, 119, 6, 0.38);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pyro-repair-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 14px 32px rgba(217, 119, 6, 0.48);
+}
+
+.pyro-repair-btn:active {
+  transform: scale(0.96);
+}
