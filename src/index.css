@@ -14212,55 +14212,6 @@ nav.seg button[aria-selected="true"] {
   color: #ffffff;
 }
 
-/* Wind cone toggle */
-.scene-map-wind-toggle {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
-  font-family: var(--font-body);
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.14s ease;
-}
-
-.scene-map-wind-toggle.is-active {
-  background: rgba(56, 189, 248, 0.18);
-  border-color: rgba(56, 189, 248, 0.52);
-  color: #7dd3fc;
-}
-
-.scene-map-wind-toggle.is-active.is-wind-warning {
-  background: rgba(245, 158, 11, 0.2);
-  border-color: rgba(245, 158, 11, 0.6);
-  color: #fcd34d;
-}
-
-.scene-map-wind-toggle.is-active.is-wind-critical {
-  background: rgba(239, 68, 68, 0.24);
-  border-color: #ef4444;
-  color: #fecaca;
-}
-
-:root[data-theme="light"] .scene-map-wind-toggle {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #475569;
-}
-
-:root[data-theme="light"] .scene-map-wind-toggle.is-active {
-  background: #e0f2fe;
-  border-color: #0284c7;
-  color: #0369a1;
-}
-
 .scene-map-close-btn {
   appearance: none;
   width: 32px;
@@ -14325,76 +14276,6 @@ nav.seg button[aria-selected="true"] {
   display: none !important;
 }
 
-.scene-map-wind-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  color: #f8fafc;
-  font-family: var(--font-body);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-:root[data-theme="light"] .scene-map-wind-pill {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-
-.scene-map-wind-pill.is-mobile-only {
-  display: none;
-}
-
-.scene-map-wind-pill.is-wind-moderate {
-  border-color: rgba(245, 158, 11, 0.6);
-  color: #fcd34d;
-}
-
-.scene-map-wind-pill.is-wind-warning {
-  background: rgba(146, 64, 14, 0.88);
-  border-color: rgba(245, 158, 11, 0.85);
-  color: #fde68a;
-  animation: windAlertAmber 1.9s ease-in-out infinite;
-}
-
-@keyframes windArrowPulse {
-  0%, 100% { opacity: 0.78; filter: drop-shadow(0 0 0 transparent); }
-  50% { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
-}
-
-.scene-map-wind-pill.is-wind-warning svg {
-  animation: windArrowPulse 1.8s ease-in-out infinite;
-}
-
-.scene-map-wind-pill.is-wind-critical {
-  background: rgba(127, 29, 29, 0.92);
-  border-color: #ef4444;
-  color: #fecaca;
-  animation: windAlertRed 1.25s ease-in-out infinite;
-}
-
-.scene-map-wind-pill.is-wind-critical svg {
-  animation: windArrowPulse 0.9s ease-in-out infinite;
-}
-
-:root[data-theme="light"] .scene-map-wind-pill.is-wind-warning {
-  background: #fef3c7;
-  border-color: #f59e0b;
-  color: #92400e;
-}
-
-:root[data-theme="light"] .scene-map-wind-pill.is-wind-critical {
-  background: #fee2e2;
-  border-color: #dc2626;
-  color: #991b1b;
-}
-
 .modern-wind-alert-pill,
 .dlp-wind-peak-pill {
   appearance: none;
@@ -14449,10 +14330,6 @@ nav.seg button[aria-selected="true"] {
   .dlp-hour-wind.is-wind-critical,
   .dlp-weather-top-wind.is-wind-warning,
   .dlp-weather-top-wind.is-wind-critical,
-  .scene-map-wind-pill.is-wind-warning,
-  .scene-map-wind-pill.is-wind-critical,
-  .scene-map-wind-pill.is-wind-warning svg,
-  .scene-map-wind-pill.is-wind-critical svg,
   .modern-wind-alert-pill,
   .dlp-wind-peak-pill {
     animation: none !important;
@@ -14523,23 +14400,6 @@ nav.seg button[aria-selected="true"] {
 .scene-map-zoom-stack button:hover {
   background: rgba(245, 158, 11, 0.18);
   color: #fbbf24;
-}
-
-.scene-map-wind-dir {
-  color: #7dd3fc;
-  padding-left: 4px;
-  border-left: 1px solid rgba(148, 163, 184, 0.25);
-}
-
-:root[data-theme="light"] .scene-map-wind-dir {
-  color: #0369a1;
-}
-
-.scene-map-wind-pill.is-wind-warning .scene-map-wind-dir,
-.scene-map-wind-pill.is-wind-critical .scene-map-wind-dir {
-  color: inherit;
-  border-left-color: currentColor;
-  opacity: 0.9;
 }
 
 .scene-map-hint-chip {
@@ -14705,42 +14565,6 @@ nav.seg button[aria-selected="true"] {
   color: #ffffff;
 }
 
-.sfx-wind-cone-label {
-  position: relative;
-  width: max-content;
-  transform: translate(-50%, -50%);
-  background: rgba(12, 32, 48, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.52);
-  color: #bae6fd;
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
-  pointer-events: none;
-}
-
-.sfx-wind-cone-label.is-warning {
-  background: rgba(120, 53, 15, 0.9);
-  border-color: rgba(245, 158, 11, 0.72);
-  color: #fde68a;
-}
-
-.sfx-wind-cone-label.is-critical {
-  background: rgba(127, 29, 29, 0.92);
-  border-color: #ef4444;
-  color: #fecaca;
-}
-
-:root[data-theme="light"] .sfx-wind-cone-label {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: #0284c7;
-  color: #0369a1;
-}
-
 .scene-map-canvas-wrap .leaflet-marker-icon:hover {
   z-index: 1200 !important;
 }
@@ -14861,11 +14685,6 @@ nav.seg button[aria-selected="true"] {
   font-weight: 700;
 }
 
-.scene-map-fc-meta .is-wind-text {
-  color: #7dd3fc;
-  font-weight: 700;
-}
-
 :root[data-theme="light"] .scene-map-fc-meta {
   color: #475569;
 }
@@ -14876,10 +14695,6 @@ nav.seg button[aria-selected="true"] {
 
 :root[data-theme="light"] .scene-map-fc-meta .is-live-text {
   color: #15803d;
-}
-
-:root[data-theme="light"] .scene-map-fc-meta .is-wind-text {
-  color: #0369a1;
 }
 
 .scene-map-scenes-row {
@@ -15217,18 +15032,6 @@ nav.seg button[aria-selected="true"] {
     gap: 4px;
   }
 
-  .scene-map-controls-pill .scene-map-wind-pill {
-    display: none;
-  }
-
-  .scene-map-wind-toggle {
-    padding: 5px 7px;
-  }
-
-  .scene-map-wind-toggle-label {
-    display: none;
-  }
-
   .scene-map-seg-wrap button {
     padding: 4px 8px;
     font-size: 0.68rem;
@@ -15261,16 +15064,6 @@ nav.seg button[aria-selected="true"] {
     display: inline;
   }
 
-  .scene-map-wind-pill.is-mobile-only {
-    display: inline-flex;
-    flex-shrink: 0;
-    margin-left: auto;
-    padding: 3.5px 7px;
-    font-size: 0.67rem;
-    border-radius: 8px;
-    gap: 4px;
-  }
-
   /* Flip right-side labels inward on narrow mobile screens so they never clip */
   .sfx-map-pin-label.pos-right {
     left: auto;
@@ -15284,15 +15077,6 @@ nav.seg button[aria-selected="true"] {
     right: calc(100% + 6px);
     top: 72%;
     transform: translateY(-28%);
-  }
-
-  .scene-map-wind-dir-mob {
-    color: #7dd3fc;
-    font-weight: 700;
-  }
-
-  :root[data-theme="light"] .scene-map-wind-dir-mob {
-    color: #0369a1;
   }
 
   /* Controls move top-right below 2-row HUD so they never collide with bottom sheet */
@@ -16662,10 +16446,6 @@ nav.seg button[aria-selected="true"] {
   font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1)), 15.5px) !important;
 }
 
-.scene-map-wind-pill {
-  font-size: clamp(10.5px, calc(11.5px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 16px) !important;
-}
-
 .scene-map-recenter-btn {
   font-size: clamp(10.5px, calc(11px * var(--ui-scale, 1)), 15px) !important;
 }
@@ -16833,10 +16613,6 @@ nav.seg button[aria-selected="true"] {
   .scene-map-scene-pill {
     max-width: 100%;
     flex-wrap: wrap;
-  }
-
-  .scene-map-wind-pill {
-    font-size: clamp(10px, calc(11px * var(--ui-scale, 1)), 13.5px) !important;
   }
 
   .dlp-weather-temp-badge {

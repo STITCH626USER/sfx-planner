@@ -16,7 +16,6 @@ import {
   splitPrettyName,
 } from './lib/utils';
 import { useEscapeKey, useHistoryBack } from './lib/ergo';
-import { fetchDlpWeather, formatWindDirection, getWindSeverity, type DailyWeatherSummary } from './lib/weather';
 
 type MapLayerMode = 'plan' | 'satellite';
 type ParkFilter = 'all' | ParkZone;
@@ -33,26 +32,6 @@ function formatTileUrl(template: string, coords: L.Coords): string {
     .replace('{z}', String(coords.z))
     .replace('{x}', String(coords.x))
     .replace('{y}', String(coords.y));
-}
-
-function destinationPoint(lat: number, lon: number, bearingDeg: number, distanceMeters: number): [number, number] {
-  const R = 6378137;
-  const rad = (bearingDeg * Math.PI) / 180;
-  const dx = distanceMeters * Math.sin(rad);
-  const dy = distanceMeters * Math.cos(rad);
-  const pLat = lat + (dy / R) * (180 / Math.PI);
-  const pLon = lon + (dx / (R * Math.cos((lat * Math.PI) / 180))) * (180 / Math.PI);
-  return [pLat, pLon];
-}
-
-function buildWindConePolygon(lat: number, lon: number, bearingDeg: number, spreadDeg: number, radiusMeters: number): [number, number][] {
-  const pts: [number, number][] = [[lat, lon]];
-  const steps = 16;
-  for (let i = 0; i <= steps; i++) {
-    const angle = bearingDeg - spreadDeg + (2 * spreadDeg * i) / steps;
-    pts.push(destinationPoint(lat, lon, angle, radiusMeters));
-  }
-  return pts;
 }
 
 function getPinLabelPosition(locId: string): string {
@@ -155,7 +134,6 @@ export function SceneMapModal({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileGroupRef = useRef<L.LayerGroup | null>(null);
-  const windGroupRef = useRef<L.LayerGroup | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
 
   const [parkFilter, setParkFilter] = useState<ParkFilter>('all');
@@ -167,17 +145,9 @@ export function SceneMapModal({
       return 'plan';
     }
   });
-  const [showWindCone, setShowWindCone] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('sfx_map_wind_cone') !== '0';
-    } catch {
-      return true;
-    }
-  });
   const [cardHidden, setCardHidden] = useState<boolean>(false);
   const [sheetExpanded, setSheetExpanded] = useState<boolean>(false);
   const [docTheme, setDocTheme] = useState<'dark' | 'light'>(() => readDocTheme());
-  const [weather, setWeather] = useState<DailyWeatherSummary | null>(null);
 
   const { clusters, unmappedScenes, totalLiveAll, totalAll } = useMemo(() => {
     const map = new Map<string, LocationCluster>();
@@ -371,35 +341,12 @@ export function SceneMapModal({
     } catch {}
   };
 
-  const handleToggleWindCone = () => {
-    setShowWindCone(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('sfx_map_wind_cone', next ? '1' : '0');
-      } catch {}
-      return next;
-    });
-  };
-
   // Sync theme if changed dynamically
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const obs = new MutationObserver(() => setDocTheme(readDocTheme()));
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => obs.disconnect();
-  }, []);
-
-  // Load cached wind telemetry for overlay & cone
-  useEffect(() => {
-    let active = true;
-    fetchDlpWeather(false)
-      .then(data => {
-        if (active) setWeather(data);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
   }, []);
 
   // Initialize Leaflet map once (zoom control disabled — rendered as glass controls)
@@ -421,7 +368,6 @@ export function SceneMapModal({
     L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);
 
     tileGroupRef.current = L.layerGroup().addTo(map);
-    windGroupRef.current = L.layerGroup().addTo(map);
     markersGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -447,7 +393,6 @@ export function SceneMapModal({
       map.remove();
       mapRef.current = null;
       tileGroupRef.current = null;
-      windGroupRef.current = null;
       markersGroupRef.current = null;
     };
   }, []);
@@ -499,59 +444,6 @@ export function SceneMapModal({
       primaryLayer.off('tileerror', onTileError);
     };
   }, [layerMode]);
-
-  const windDir = weather ? formatWindDirection(weather.currentWindDir) : null;
-  const windSev = weather ? getWindSeverity(weather.currentWind, weather.currentGusts) : 'calm';
-
-  // Render wind drift cone anchored on selected hub
-  useEffect(() => {
-    const group = windGroupRef.current;
-    if (!group) return;
-    group.clearLayers();
-
-    if (!showWindCone || !weather || !windDir || !selectedCluster) return;
-
-    const { lat, lon } = selectedCluster.location;
-    const coneColor =
-      windSev === 'critical' ? '#ef4444' : windSev === 'warning' ? '#f59e0b' : '#38bdf8';
-
-    const isMob = window.innerWidth < 768;
-    const coneRadius = isMob ? 260 : 380;
-    const polygonPts = buildWindConePolygon(lat, lon, windDir.blowDeg, 20, coneRadius);
-    L.polygon(polygonPts, {
-      color: coneColor,
-      weight: 1.5,
-      opacity: 0.7,
-      dashArray: '5 5',
-      fillColor: coneColor,
-      fillOpacity: windSev === 'calm' ? 0.16 : 0.22,
-      interactive: false,
-    }).addTo(group);
-
-    const endPt = destinationPoint(lat, lon, windDir.blowDeg, isMob ? 245 : 360);
-    L.polyline([[lat, lon], endPt], {
-      color: coneColor,
-      weight: 2,
-      opacity: 0.9,
-      dashArray: '4 4',
-      interactive: false,
-    }).addTo(group);
-
-    const labelPt = destinationPoint(lat, lon, windDir.blowDeg, isMob ? 255 : 305);
-    const coneLabelText = isMob
-      ? `→ ${escapeHtml(windDir.blowCardinal)} · ${Math.round(weather.currentGusts)} km/h`
-      : `Dérive → ${escapeHtml(windDir.blowCardinal)} · ${Math.round(weather.currentGusts)} km/h`;
-    L.marker(labelPt, {
-      interactive: false,
-      zIndexOffset: 200,
-      icon: L.divIcon({
-        className: 'sfx-map-marker-wrap',
-        html: `<div class="sfx-wind-cone-label is-${windSev}">${coneLabelText}</div>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      }),
-    }).addTo(group);
-  }, [showWindCone, weather, windDir, windSev, selectedCluster]);
 
   // Render themed markers with permanent anti-collision micro-labels
   useEffect(() => {
@@ -716,43 +608,6 @@ export function SceneMapModal({
               </button>
             </div>
 
-            {weather && windDir && (
-              <>
-                <button
-                  type="button"
-                  className={`scene-map-wind-toggle ${showWindCone ? 'is-active' : ''} is-wind-${windSev}`}
-                  aria-pressed={showWindCone}
-                  onClick={handleToggleWindCone}
-                  title="Afficher ou masquer le cône de dérive du vent"
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
-                    <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
-                    <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
-                  </svg>
-                  <span className="scene-map-wind-toggle-label">Vent</span>
-                </button>
-
-                <div
-                  className={`scene-map-wind-pill is-wind-${windSev}`}
-                  title={`Provenance : ${windDir.fullLabel} (${windDir.deg}°) · Souffle vers : ${windDir.blowFullLabel}`}
-                >
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    style={{ transform: `rotate(${windDir.blowDeg}deg)`, flexShrink: 0 }}
-                    aria-hidden="true"
-                  >
-                    <path d="M12 3l6 15-6-3.5L6 18l6-15z" fill="currentColor" />
-                  </svg>
-                  <span>{Math.round(weather.currentWind)}/{Math.round(weather.currentGusts)}</span>
-                  <span className="scene-map-wind-dir">{windDir.cardinal} → {windDir.blowCardinal}</span>
-                </div>
-              </>
-            )}
-
             <button type="button" className="scene-map-close-btn" onClick={onClose} aria-label="Fermer la carte">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 6L6 18M6 6l12 12" />
@@ -804,26 +659,6 @@ export function SceneMapModal({
                   <span className="cnt">{liveCountAll}</span>
                 </button>
               </>
-            )}
-
-            {weather && windDir && (
-              <div
-                className={`scene-map-wind-pill is-mobile-only is-wind-${windSev}`}
-                title={`Provenance : ${windDir.fullLabel} (${windDir.deg}°) · Souffle vers : ${windDir.blowFullLabel}`}
-              >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  style={{ transform: `rotate(${windDir.blowDeg}deg)`, flexShrink: 0 }}
-                  aria-hidden="true"
-                >
-                  <path d="M12 3l6 15-6-3.5L6 18l6-15z" fill="currentColor" />
-                </svg>
-                <span>{Math.round(weather.currentWind)}/{Math.round(weather.currentGusts)}</span>
-                <span className="scene-map-wind-dir-mob">{windDir.cardinal}→{windDir.blowCardinal}</span>
-              </div>
             )}
           </div>
         </div>
@@ -917,12 +752,6 @@ export function SceneMapModal({
                     <>
                       <span>·</span>
                       <span className="is-live-text">{selectedCluster.liveTechs} en poste</span>
-                    </>
-                  )}
-                  {windDir && (
-                    <>
-                      <span>·</span>
-                      <span className="is-wind-text">Vent → {windDir.blowCardinal}</span>
                     </>
                   )}
                 </div>
