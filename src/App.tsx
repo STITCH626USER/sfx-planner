@@ -1981,6 +1981,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [errorHint, setErrorHint] = useState<'safari' | null>(null);
   const [drag, setDrag] = useState(false);
+  const landingDragDepthRef = useRef(0);
   const [dailyDate, setDailyDate] = useState<string>('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -2289,6 +2290,7 @@ export default function App() {
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
+    landingDragDepthRef.current = 0;
     setDrag(false);
     if (e.dataTransfer?.files?.length) {
       handleFiles(e.dataTransfer.files);
@@ -2483,7 +2485,41 @@ export default function App() {
 
   if (records.length === 0 && tab !== 'shows') {
     return (
-      <div className="apple-landing-wrapper" data-testid="app-root">
+      <div
+        className={`apple-landing-wrapper ${drag ? 'is-fullpage-drag' : ''}`}
+        data-testid="app-root"
+        onDragEnter={(e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
+          e.preventDefault();
+          landingDragDepthRef.current += 1;
+          setDrag(true);
+        }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
+          e.preventDefault();
+        }}
+        onDragLeave={(e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
+          landingDragDepthRef.current = Math.max(0, landingDragDepthRef.current - 1);
+          if (landingDragDepthRef.current === 0) {
+            setDrag(false);
+          }
+        }}
+        onDrop={onDrop}
+      >
+        {drag && (
+          <div className="landing-fullpage-drop-overlay" aria-hidden="true">
+            <div className="landing-fullpage-drop-frame">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <line x1="9" y1="15" x2="15" y2="15" />
+              </svg>
+              <span>Relâchez vos PDF Chronos ici</span>
+            </div>
+          </div>
+        )}
         {adminBypass && (
           <div className="standby-admin-banner">
             <span>⚠️ <strong>Mode Dérogation Admin</strong> · L'application est en veille pour les autres utilisateurs</span>
@@ -2558,68 +2594,93 @@ export default function App() {
           </div>
         </header>
 
-        {/* Condensed Hero Section (fits cleanly above the fold) */}
-        <main className="apple-hero-container is-condensed">
-          {homeWindAlert && (
-            <div className="home-wind-alert-wrap is-landing">
-              <button
-                type="button"
-                className={`home-wind-alert-pill is-wind-${homeWindAlert.severity}`}
-                data-testid="landing-wind-alert-pill"
-                onClick={openWeatherPanel}
-                title={`Alerte vent (${homeWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${homeWindAlert.peakKmh} km/h (${homeWindAlert.hourLabel}, ${homeWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+        {/* Split-Screen Hero Section (desktop 2-col, mobile zero-scroll stack) */}
+        <main className="apple-hero-container landing-split">
+          <section className="landing-split-copy">
+            {homeWindAlert && (
+              <div className="home-wind-alert-wrap is-landing">
+                <button
+                  type="button"
+                  className={`home-wind-alert-pill is-wind-${homeWindAlert.severity}`}
+                  data-testid="landing-wind-alert-pill"
+                  onClick={openWeatherPanel}
+                  title={`Alerte vent (${homeWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${homeWindAlert.peakKmh} km/h (${homeWindAlert.hourLabel}, ${homeWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+                >
+                  <span aria-hidden="true">⚠</span>
+                  <span>Vent {homeWindAlert.peakKmh} km/h · {homeWindAlert.hourLabel} ({homeWindAlert.direction})</span>
+                  <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
+                </button>
+              </div>
+            )}
+
+            <div className="landing-split-eyebrow">Département SFX · Disneyland Paris</div>
+
+            <h1 className="landing-split-h1">
+              Pilotez vos<br />
+              plannings SFX<br />
+              <span className="apple-gradient-text">sans friction.</span>
+            </h1>
+
+            <p className="landing-split-lead">
+              Importez vos exports Chronos en une seconde. Retrouvez chaque équipe, les horaires de spectacles et vos exports A4 au même endroit.
+            </p>
+
+            <ul className="landing-split-checks">
+              <li>
+                <span className="landing-check-icon" aria-hidden="true">✓</span>
+                <span>100 % local et privé dans votre navigateur</span>
+              </li>
+              <li>
+                <span className="landing-check-icon" aria-hidden="true">✓</span>
+                <span>Vue individuelle, globale et carte interactive des scènes</span>
+              </li>
+              <li>
+                <span className="landing-check-icon" aria-hidden="true">✓</span>
+                <span>Feuilles de service PDF A4 &amp; export agenda</span>
+              </li>
+            </ul>
+          </section>
+
+          <section className="landing-split-drop-col">
+            <div className="landing-drop-frame">
+              <div
+                className={`apple-dropzone-card landing-split-dropzone ${drag ? 'is-dragover' : ''}`}
+                onClick={() => fileRef.current?.click()}
               >
-                <span aria-hidden="true">⚠</span>
-                <span>Vent {homeWindAlert.peakKmh} km/h · {homeWindAlert.hourLabel} ({homeWindAlert.direction})</span>
-                <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
-              </button>
+                <div className="apple-dropzone-icon-wrap">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="12" y1="18" x2="12" y2="12" />
+                    <line x1="9" y1="15" x2="15" y2="15" />
+                  </svg>
+                </div>
+
+                <div className="apple-dropzone-title">
+                  {loading ? 'Analyse des plannings…' : 'Importer vos PDF Chronos'}
+                </div>
+                <div className="apple-dropzone-subtitle">
+                  Glissez-déposez un ou plusieurs fichiers (S53, S1, S2…)
+                </div>
+
+                <button
+                  className="apple-primary-cta"
+                  disabled={loading}
+                  onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
+                >
+                  {loading && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
+                  <span>{loading ? 'Chargement…' : '+ Sélectionner des PDF'}</span>
+                </button>
+
+                <div className="landing-drop-hint">
+                  <span className="landing-hint-desktop">Aucune donnée envoyée sur un serveur</span>
+                  <span className="landing-hint-mobile">100 % local · Carte des scènes · PDF A4 &amp; Agenda</span>
+                </div>
+              </div>
             </div>
-          )}
+          </section>
 
-          <h1 className="apple-hero-h1">
-            Vos plannings SFX,{' '}
-            <span className="apple-gradient-text">en un clin d’œil.</span>
-          </h1>
-
-          {/* Compact Dropzone Card */}
-          <div
-            className={`apple-dropzone-card ${drag ? 'is-dragover' : ''}`}
-            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={onDrop}
-            onClick={() => fileRef.current?.click()}
-          >
-            <div className="apple-dropzone-icon-wrap">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="12" y1="18" x2="12" y2="12" />
-                <line x1="9" y1="15" x2="15" y2="15" />
-              </svg>
-            </div>
-
-            <div className="apple-dropzone-title">
-              {loading ? 'Analyse des plannings…' : 'Importer vos PDF Chronos'}
-            </div>
-            <div className="apple-dropzone-subtitle">
-              Glissez-déposez un ou plusieurs fichiers (S53, S1, S2…)
-            </div>
-
-            <button
-              className="apple-primary-cta"
-              disabled={loading}
-              onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
-            >
-              {loading && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
-              <span>{loading ? 'Chargement…' : '+ Sélectionner des PDF'}</span>
-            </button>
-
-            <div className="landing-dropzone-footnote">
-              100 % local sur votre appareil · Individuel, Vue globale &amp; PDF A4
-            </div>
-          </div>
-
-          <div className="apple-legal-notice">
+          <div className="apple-legal-notice landing-split-legal">
             <span>⚠️ Contrôle obligatoire sur UKG personnel — seul le planning officiel fait foi.</span>
             <div className="landing-legal-links">
               <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
