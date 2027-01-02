@@ -2901,6 +2901,7 @@ export default function App() {
           />
         )}
 
+        <FireworksLaunchButton onLaunch={() => setFireworkTrigger(t => t + 1)} />
         <ToastHost />
       </div>
     );
@@ -3288,6 +3289,7 @@ export default function App() {
             </div>
           </div>
         </footer>
+        <FireworksLaunchButton onLaunch={() => setFireworkTrigger(t => t + 1)} />
         <ScrollToTop />
       </main>
 
@@ -7394,6 +7396,32 @@ interface FireworkRocket {
 }
 
 const FIREWORK_COLORS = ['#ff3366', '#ff9933', '#ffff33', '#33ff66', '#33ccff', '#cc33ff', '#ff00aa', '#00ffcc'];
+const FIREWORK_COLORS_LIGHT = ['#e11d48', '#d97706', '#9333ea', '#0284c7', '#db2777', '#059669'];
+
+function FireworksLaunchButton({ onLaunch }: { onLaunch: () => void }) {
+  return (
+    <button
+      type="button"
+      className="fireworks-fab-btn"
+      data-testid="btn-fireworks-launch"
+      onClick={onLaunch}
+      aria-label="Lancer les feux d’artifice"
+      title="Lancer les feux d’artifice"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 2v4" />
+        <path d="M12 18v4" />
+        <path d="M4.93 4.93l2.83 2.83" />
+        <path d="M16.24 16.24l2.83 2.83" />
+        <path d="M2 12h4" />
+        <path d="M18 12h4" />
+        <path d="M4.93 19.07l2.83-2.83" />
+        <path d="M16.24 7.76l2.83-2.83" />
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      </svg>
+    </button>
+  );
+}
 
 function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -7412,8 +7440,9 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
     setIsRunning(true);
 
     const update = () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
 
       const rockets = rocketsRef.current;
       for (let i = rockets.length - 1; i >= 0; i--) {
@@ -7475,8 +7504,10 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   }, []);
 
   const spawnExplosion = useCallback((x: number, y: number, color?: string) => {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const palette = isLight ? FIREWORK_COLORS_LIGHT : FIREWORK_COLORS;
     const count = 36 + Math.floor(Math.random() * 24);
-    const baseColor = color || FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+    const baseColor = color || palette[Math.floor(Math.random() * palette.length)];
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 1 + Math.random() * 4.5;
@@ -7497,6 +7528,8 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
   const spawnRocket = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const palette = isLight ? FIREWORK_COLORS_LIGHT : FIREWORK_COLORS;
     const tx = 100 + Math.random() * (canvas.width - 200);
     const ty = 80 + Math.random() * (canvas.height * 0.4);
     const x = tx + (Math.random() - 0.5) * 50;
@@ -7511,7 +7544,7 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
       ty,
       vx: dx / duration,
       vy: dy / duration,
-      color: FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)],
+      color: palette[Math.floor(Math.random() * palette.length)],
       size: 2.2,
     });
     startLoop();
@@ -7525,7 +7558,8 @@ function FireworksCanvas({ triggerCount }: { triggerCount: number }) {
       window.clearInterval(burstTimerRef.current);
       burstTimerRef.current = null;
     }
-    let count = 4 + Math.floor(Math.random() * 3);
+    spawnRocket();
+    let count = 4 + Math.floor(Math.random() * 2);
     burstTimerRef.current = window.setInterval(() => {
       spawnRocket();
       count--;
