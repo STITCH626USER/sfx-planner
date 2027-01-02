@@ -6341,6 +6341,10 @@ const DailyPanel = memo(function DailyPanel({
                 setShowMap(false);
                 window.setTimeout(() => jumpToScene(sceneKey), 60);
               }}
+              onSelectEmployee={(emp) => {
+                setShowMap(false);
+                window.setTimeout(() => handleSelectEmployee(emp), 60);
+              }}
             />
           </Suspense>
         )}
