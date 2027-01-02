@@ -17032,3 +17032,216 @@ nav.seg button[aria-selected="true"] {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   CONDENSED PRE-IMPORT LANDING SCREEN (100% above the fold)
+   ========================================================================== */
+.apple-landing-wrapper {
+  min-height: 100dvh;
+}
+
+.apple-navbar-content {
+  padding: 10px 20px;
+}
+
+.apple-logo-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.apple-brand-title {
+  font-size: 16.5px;
+}
+
+.landing-shows-btn,
+.apple-theme-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.landing-shows-btn:hover,
+.apple-theme-btn:hover {
+  border-color: var(--amber);
+  background: var(--bg-2);
+  transform: translateY(-1px);
+}
+
+.landing-shows-meta {
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+:root[data-theme="light"] .landing-shows-btn,
+:root[data-theme="light"] .apple-theme-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .landing-shows-btn:hover,
+:root[data-theme="light"] .apple-theme-btn:hover {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+
+:root[data-theme="light"] .landing-shows-meta {
+  color: #475569;
+}
+
+.apple-hero-container.is-condensed {
+  flex: 1 1 auto;
+  justify-content: center;
+  max-width: 640px;
+  padding: 24px 18px 28px;
+  gap: 14px;
+}
+
+.home-wind-alert-wrap.is-landing {
+  margin: 0;
+}
+
+.apple-hero-container.is-condensed .apple-hero-h1 {
+  font-size: clamp(24px, 3.6vw, 35px);
+  margin: 0;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.apple-hero-container.is-condensed .apple-dropzone-card {
+  max-width: 520px;
+  padding: 24px 22px;
+  border-radius: 18px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.apple-hero-container.is-condensed .apple-dropzone-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.apple-hero-container.is-condensed .apple-dropzone-title {
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+
+.apple-hero-container.is-condensed .apple-dropzone-subtitle {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.apple-hero-container.is-condensed .apple-primary-cta {
+  padding: 10px 22px;
+  font-size: 14px;
+}
+
+.landing-pillars-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 580px;
+}
+
+.landing-pillar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+  color: var(--fg-muted);
+}
+
+:root[data-theme="light"] .landing-pillar-pill {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+
+.apple-hero-container.is-condensed .apple-legal-notice {
+  margin-top: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  max-width: 520px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+.landing-legal-links {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.landing-legal-links button {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.landing-legal-links button.is-install {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+@media (max-width: 639px) {
+  .apple-navbar-content {
+    padding: 9px 14px;
+  }
+
+  .apple-brand-badge,
+  .landing-shows-meta {
+    display: none;
+  }
+
+  .landing-shows-btn,
+  .apple-theme-btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .apple-hero-container.is-condensed {
+    padding: 18px 14px 22px;
+    gap: 12px;
+  }
+
+  .apple-hero-container.is-condensed .apple-dropzone-card {
+    padding: 20px 16px;
+  }
+}

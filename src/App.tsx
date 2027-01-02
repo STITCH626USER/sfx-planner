@@ -2479,7 +2479,7 @@ export default function App() {
         )}
         <FireworksCanvas triggerCount={fireworkTrigger} />
 
-        {/* Navigation Bar Apple */}
+        {/* Navigation Bar */}
         <header className="apple-navbar">
           <div className="apple-navbar-content">
             <div className="apple-brand">
@@ -2488,32 +2488,61 @@ export default function App() {
               </div>
               <div className="apple-brand-text">
                 <span className="apple-brand-title">SFX Planner</span>
+                <span className="apple-brand-badge">DÉP. SFX</span>
               </div>
             </div>
 
             <div className="apple-nav-actions">
               <button
                 type="button"
+                className="landing-shows-btn"
+                onClick={openWeatherPanel}
+                title="Ouvrir les horaires des spectacles et la météo en direct"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>Shows &amp; Météo</span>
+                {homeWeather && (
+                  <span className="landing-shows-meta">
+                    · {homeWeather.currentTemp}° · {homeWeather.currentWind}/{homeWeather.currentGusts} km/h
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 className="apple-theme-btn"
                 onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}
                 title="Basculer thème sombre / clair"
               >
-                {theme === 'dark' ? '☀️ Mode Clair' : '🌙 Mode Sombre'}
+                {theme === 'dark' ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="5" />
+                    <line x1="12" y1="1" x2="12" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="23" />
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                    <line x1="1" y1="12" x2="3" y2="12" />
+                    <line x1="21" y1="12" x2="23" y2="12" />
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                  </svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
+                <span>{theme === 'dark' ? 'Clair' : 'Sombre'}</span>
               </button>
             </div>
           </div>
         </header>
 
-
-
-        {/* Hero Section Apple */}
-        <main className="apple-hero-container">
-          <div className="apple-hero-eyebrow">
-            <span>✨ DÉPARTEMENT EFFETS SPÉCIAUX</span>
-          </div>
-
+        {/* Condensed Hero Section (fits cleanly above the fold) */}
+        <main className="apple-hero-container is-condensed">
           {homeWindAlert && (
-            <div className="home-wind-alert-wrap">
+            <div className="home-wind-alert-wrap is-landing">
               <button
                 type="button"
                 className={`home-wind-alert-pill is-wind-${homeWindAlert.severity}`}
@@ -2529,16 +2558,11 @@ export default function App() {
           )}
 
           <h1 className="apple-hero-h1">
-            Vos plannings d'équipe, <br />
-            <span className="apple-gradient-text">visuellement réinventés.</span>
+            Vos plannings SFX,{' '}
+            <span className="apple-gradient-text">en un clin d’œil.</span>
           </h1>
 
-          <p className="apple-hero-p">
-            Importez votre planning PDF pour consulter vos équipes et horaires en un coup d'œil.{' '}
-            <strong>⚠️ Contrôle obligatoire sur votre UKG personnel</strong> — seul le planning officiel UKG fait foi.
-          </p>
-
-          {/* Large Apple Glass Dropzone */}
+          {/* Compact Dropzone Card */}
           <div
             className={`apple-dropzone-card ${drag ? 'is-dragover' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
@@ -2547,7 +2571,7 @@ export default function App() {
             onClick={() => fileRef.current?.click()}
           >
             <div className="apple-dropzone-icon-wrap">
-              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
                 <line x1="12" y1="18" x2="12" y2="12" />
@@ -2556,10 +2580,10 @@ export default function App() {
             </div>
 
             <div className="apple-dropzone-title">
-              {loading ? 'Analyse des plannings…' : 'Glissez vos fichiers PDF Chronos ici'}
+              {loading ? 'Analyse des plannings…' : 'Importer vos PDF Chronos'}
             </div>
             <div className="apple-dropzone-subtitle">
-              ou cliquez pour parcourir vos dossiers
+              Glissez-déposez un ou plusieurs fichiers (S53, S1, S2…)
             </div>
 
             <button
@@ -2568,39 +2592,27 @@ export default function App() {
               onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
             >
               {loading && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
-              <span>{loading ? 'Chargement en cours…' : 'Sélectionner des PDF Chronos'}</span>
+              <span>{loading ? 'Chargement…' : '+ Sélectionner des PDF'}</span>
             </button>
           </div>
 
-          {/* Feature Pillars */}
-          <div className="apple-features-row">
-            <div className="apple-feat-card">
-              <div className="apple-feat-icon">⚡</div>
-              <div className="apple-feat-name">100% Local & Privé</div>
-              <div className="apple-feat-desc">Vos PDF sont analysés directement dans votre navigateur. Aucune donnée ne quitte votre appareil.</div>
-            </div>
-            <div className="apple-feat-card">
-              <div className="apple-feat-icon">👥</div>
-              <div className="apple-feat-name">Vision Double</div>
-              <div className="apple-feat-desc">Basculez instantanément entre le planning individuel de chaque technicien et la vue globale du jour.</div>
-            </div>
-            <div className="apple-feat-card">
-              <div className="apple-feat-icon">📄</div>
-              <div className="apple-feat-name">Feuilles de Service A4</div>
-              <div className="apple-feat-desc">Générez des exports PDF équilibrés sur toute la page, optimisés pour mobile et impression.</div>
-            </div>
+          {/* Condensed Feature Pills */}
+          <div className="landing-pillars-row" aria-label="Fonctionnalités principales">
+            <span className="landing-pillar-pill">⚡ 100 % local &amp; privé</span>
+            <span className="landing-pillar-pill">👥 Individuel, Vue globale &amp; Carte</span>
+            <span className="landing-pillar-pill">📄 PDF A4 &amp; Agenda</span>
           </div>
 
           <div className="apple-legal-notice">
-            <span>⚠️ Contrôle obligatoire sur UKG personnel. Se rapprocher de la coordination pour les formations.</span>
-            <div style={{ marginTop: '8px', fontSize: '12px', textAlign: 'center' }}>
-              <button onClick={() => setShowLegalMentions(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Mentions Légales</button>
-              <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
-              <button onClick={() => setShowBugModal(true)} style={{ background: 'none', border: 'none', color: 'var(--fg-muted)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Signaler un bug</button>
+            <span>⚠️ Contrôle obligatoire sur UKG personnel — seul le planning officiel fait foi.</span>
+            <div className="landing-legal-links">
+              <button type="button" onClick={() => setShowLegalMentions(true)}>Mentions Légales</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => setShowBugModal(true)}>Signaler un bug</button>
               {!alreadyInstalled && (
                 <>
-                  <span style={{ color: 'var(--fg-dim)', margin: '0 8px' }}>·</span>
-                  <button onClick={() => setShowPwaBanner(true)} style={{ background: 'none', border: 'none', color: 'var(--amber)', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontWeight: 600 }}>Installer l’app</button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" className="is-install" onClick={() => setShowPwaBanner(true)}>Installer l’app</button>
                 </>
               )}
             </div>
