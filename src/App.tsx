@@ -2594,13 +2594,10 @@ export default function App() {
               {loading && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
               <span>{loading ? 'Chargement…' : '+ Sélectionner des PDF'}</span>
             </button>
-          </div>
 
-          {/* Condensed Feature Pills */}
-          <div className="landing-pillars-row" aria-label="Fonctionnalités principales">
-            <span className="landing-pillar-pill">⚡ 100 % local &amp; privé</span>
-            <span className="landing-pillar-pill">👥 Individuel, Vue globale &amp; Carte</span>
-            <span className="landing-pillar-pill">📄 PDF A4 &amp; Agenda</span>
+            <div className="landing-dropzone-footnote">
+              100 % local sur votre appareil · Individuel, Vue globale &amp; PDF A4
+            </div>
           </div>
 
           <div className="apple-legal-notice">
