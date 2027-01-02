@@ -959,96 +959,100 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
 
             <div className={`accordion-collapse ${!weatherCollapsed ? 'is-open' : ''}`} aria-hidden={weatherCollapsed}>
               <div className="accordion-collapse-inner">
-                <div className="dlp-weather-expanded-body is-cockpit">
-                  <div className="dlp-weather-hero is-cockpit">
-                    <div className="dlp-weather-main">
-                      <div className="dlp-weather-icon-bubble" aria-hidden="true">
-                        {displayedIcon}
-                      </div>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                          <span className="dlp-weather-temp-badge">{displayedTemp}°C</span>
-                          <span className="dlp-weather-condition">{displayedLabel}</span>
-                          {activeHour ? (
-                            <span className="dlp-cockpit-mode-tag is-preview">Prévision {activeHour.timeStr}</span>
-                          ) : (
-                            <span className="dlp-cockpit-mode-tag">Direct</span>
-                          )}
-                          {activeHour && activeHour.pop > 0 && (
-                            <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
-                          )}
-                        </div>
-                        <div className="dlp-weather-loc">
-                          <span>Min {weather.tempMin}° / Max {weather.tempMax}°</span>
-                          <span style={{ opacity: 0.55 }}>·</span>
-                          <span>
-                            Humidité <strong className="dlp-cockpit-rh-val">{displayedHumidity}%</strong>
-                          </span>
-                          <span style={{ opacity: 0.55 }}>·</span>
-                          <span>Chessy</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Airy open-surface metrics: Constant / Gusts + 54 km/h margin gauge / Compass Direction */}
-                    {(() => {
-                      const gustMargin = 54 - displayedGusts;
-                      const gaugePct = Math.min(100, Math.round((displayedGusts / 66) * 100));
-                      const limitPct = Math.round((54 / 66) * 100);
-                      return (
-                        <div
-                          className={`dlp-cockpit-metrics is-wind-${displayedSeverity}`}
-                          data-testid="dlp-wind-panel"
-                          title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
-                        >
-                          <div className="dlp-wind-metric">
-                            <span className="dlp-wind-label">Constant</span>
-                            <span className={`dlp-wind-val is-wind-${displayedConstantSeverity}`}>
-                              {displayedWind} <small>km/h</small>
-                            </span>
-                            {!activeHour && (
-                              <span className="dlp-wind-sub">Max {weather.maxWindDay}</span>
-                            )}
-                          </div>
-
-                          <div className="dlp-wind-metric dlp-metric-gust-gauge">
-                            <span className="dlp-wind-label">Rafales</span>
-                            <span className={`dlp-wind-val is-wind-${displayedSeverity}`}>
-                              {displayedGusts} <small>km/h</small>
-                            </span>
-                            <div className="dlp-margin-gauge" aria-hidden="true">
+                <div className="dlp-weather-expanded-body is-cockpit is-wind-first">
+                  {(() => {
+                    const gustMargin = 54 - displayedGusts;
+                    const gaugePct = Math.min(100, Math.round((displayedGusts / 66) * 100));
+                    const limitPct = Math.round((54 / 66) * 100);
+                    return (
+                      <div
+                        className={`dlp-weather-hero is-wind-first is-wind-${displayedSeverity}`}
+                        data-testid="dlp-wind-panel"
+                        title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
+                      >
+                        <div className="dlp-wind-hero-grid">
+                          <div className="dlp-wind-hero-primary">
+                            <div className="dlp-wind-hero-head">
+                              <span className="dlp-wind-label">Rafales</span>
+                              {activeHour ? (
+                                <span className="dlp-cockpit-mode-tag is-preview">Prévision {activeHour.timeStr}</span>
+                              ) : (
+                                <span className="dlp-cockpit-mode-tag">Direct</span>
+                              )}
+                            </div>
+                            <div className={`dlp-wind-hero-gust-val is-wind-${displayedSeverity}`}>
+                              <span>{displayedGusts}</span>
+                              <small>km/h</small>
+                            </div>
+                            <div className="dlp-margin-gauge is-hero" aria-hidden="true">
                               <div className={`dlp-margin-gauge-fill is-wind-${displayedSeverity}`} style={{ width: `${gaugePct}%` }} />
                               <span className="dlp-margin-gauge-limit" style={{ left: `${limitPct}%` }} />
                             </div>
-                            <span className={`dlp-margin-caption ${gustMargin < 0 ? 'is-over' : ''}`}>
-                              {gustMargin >= 0 ? `Marge ${gustMargin} km/h` : `Dépasse +${Math.abs(gustMargin)} km/h`}
+                            <div className={`dlp-margin-caption ${gustMargin < 0 ? 'is-over' : ''}`}>
+                              {gustMargin >= 0 ? `Marge ${gustMargin} km/h avant 54` : `Dépasse 54 de +${Math.abs(gustMargin)} km/h`}
                               {!activeHour ? (
                                 <span className={`is-wind-${dayMaxGustSeverity}`}> · Max {weather.maxGustsDay}</span>
                               ) : null}
-                            </span>
+                            </div>
                           </div>
 
-                          <div className="dlp-wind-metric dlp-wind-metric-dir">
-                            <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
-                              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
-                              <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
-                              <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                              <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                              <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
-                              <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
-                                <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
-                              </g>
-                            </svg>
-                            <div className="dlp-wind-dir-text">
-                              <span className="dlp-wind-label">Direction</span>
-                              <span className="dlp-wind-val-dir">{displayedDir.cardinal} · {displayedDir.deg}°</span>
-                              <span className="dlp-wind-sub">→ {displayedDir.blowCardinal}</span>
+                          <div className="dlp-wind-hero-aside">
+                            <div className="dlp-wind-aside-item">
+                              <span className="dlp-wind-label">Vent constant</span>
+                              <span className={`dlp-wind-aside-val is-wind-${displayedConstantSeverity}`}>
+                                {displayedWind} <small>km/h</small>
+                              </span>
+                              {!activeHour && (
+                                <span className="dlp-wind-sub">Max {weather.maxWindDay} km/h</span>
+                              )}
+                            </div>
+
+                            <div className={`dlp-wind-aside-item dlp-wind-metric-dir is-wind-${displayedSeverity}`}>
+                              <svg className="dlp-wind-compass" viewBox="0 0 40 40" aria-hidden="true">
+                                <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
+                                <text x="20" y="8.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor" fillOpacity="0.65">N</text>
+                                <line x1="20" y1="33" x2="20" y2="36" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                                <line x1="4" y1="20" x2="7" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                                <line x1="33" y1="20" x2="36" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+                                <g transform={`rotate(${displayedDir.blowDeg} 20 20)`}>
+                                  <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
+                                </g>
+                              </svg>
+                              <div className="dlp-wind-dir-text">
+                                <span className="dlp-wind-label">Direction</span>
+                                <span className="dlp-wind-aside-dir">{displayedDir.cardinal} → {displayedDir.blowCardinal}</span>
+                                <span className="dlp-wind-sub">{displayedDir.deg}°</span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      );
-                    })()}
-                  </div>
+
+                        <div className="dlp-weather-secondary-strip">
+                          <span className="dlp-sec-item is-strong">
+                            <span aria-hidden="true">{displayedIcon}</span>
+                            <span>{displayedTemp}°C</span>
+                            <span className="dlp-sec-label">{displayedLabel}</span>
+                          </span>
+                          <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                          <span className="dlp-sec-item">
+                            <strong className="dlp-cockpit-rh-val">{displayedHumidity}%</strong> HR
+                          </span>
+                          <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                          <span className="dlp-sec-item">{weather.tempMin}° / {weather.tempMax}°</span>
+                          {activeHour && activeHour.pop > 0 && (
+                            <>
+                              <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                              <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
+                            </>
+                          )}
+                          <span className="dlp-sec-city">
+                            <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                            <span className="dlp-sec-item is-muted">Chessy</span>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Gust Sparkline with 50 / 54 km/h thresholds */}
                   <WindGustSparkline
@@ -1120,17 +1124,19 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
           </div>
         )}
 
-        {/* Park Hours of the Day Bar */}
-        <div className="dlp-park-hours-bar">
-          <div className="dlp-park-hours-label">Horaires parcs :</div>
-          <div className="dlp-park-hours-badge">
-            <span className="dlp-park-badge park-dlp" style={{ fontSize: 10, padding: '1px 6px' }}>Disneyland</span>
+        {/* Park Hours of the Day Bar (clean inline dots) */}
+        <div className="dlp-park-hours-bar is-calm">
+          <span className="dlp-park-hours-item">
+            <span className="dlp-park-dot park-dlp" aria-hidden="true" />
+            <span className="dlp-park-hours-name">Disneyland</span>
             <span className="dlp-park-hours-val">{parkHours.disneyland}</span>
-          </div>
-          <div className="dlp-park-hours-badge">
-            <span className="dlp-park-badge park-wds" style={{ fontSize: 10, padding: '1px 6px' }}>Adventure World</span>
+          </span>
+          <span className="dlp-park-hours-sep" aria-hidden="true">·</span>
+          <span className="dlp-park-hours-item">
+            <span className="dlp-park-dot park-wds" aria-hidden="true" />
+            <span className="dlp-park-hours-name">Adventure World</span>
             <span className="dlp-park-hours-val">{parkHours.adventureWorld}</span>
-          </div>
+          </span>
         </div>
 
         {/* Filtres par parc & statut (compteurs dynamiques) */}
@@ -1240,50 +1246,42 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
               return (
                 <div
                   key={show.id}
-                  className={`dlp-show-card ${isRelache ? 'is-relache' : isEnded ? 'is-ended' : 'is-operating'}`}
-                  style={{ padding: '14px 16px' }}
+                  className={`dlp-show-card is-calm ${isRelache ? 'is-relache' : isEnded ? 'is-ended' : 'is-operating'}`}
                 >
-                  <div className="dlp-show-card-header">
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="dlp-show-name" style={{ fontSize: 15.5 }}>{showTitle}</span>
-                        <span className={`dlp-park-badge ${show.park === 'Disneyland Park' ? 'park-dlp' : 'park-wds'}`}>
-                          {show.park === 'Disneyland Park' ? 'Disneyland Park' : 'Adventure World'}
-                        </span>
+                  <div className="dlp-show-card-header is-calm">
+                    <div className="dlp-show-title-col">
+                      <span className="dlp-show-name">{showTitle}</span>
+                      <div className="dlp-show-meta-line">
+                        <span
+                          className={`dlp-park-dot ${show.park === 'Disneyland Park' ? 'park-dlp' : 'park-wds'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{show.park === 'Disneyland Park' ? 'Disneyland Park' : 'Adventure World'}</span>
+                        {showVenue && (
+                          <>
+                            <span className="dlp-meta-sep" aria-hidden="true">·</span>
+                            <span>{showVenue}</span>
+                          </>
+                        )}
                       </div>
-                      {showVenue && (
-                        <div className="dlp-show-venue">
-                          <span aria-hidden="true">📍</span> {showVenue}
-                        </div>
-                      )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {countdown && (
+                    <div className="dlp-show-right-col">
+                      {isRelache ? (
+                        <span className="dlp-status-pill relache">Relâche</span>
+                      ) : isEnded ? (
+                        <span className="dlp-status-pill ended">Terminé</span>
+                      ) : countdown ? (
                         <span className="dlp-next-countdown" title="Temps avant la prochaine séance">
                           {countdown}
                         </span>
-                      )}
-                      {isRelache ? (
-                        <span className="dlp-status-pill relache" style={{ fontSize: 11 }}>
-                          <span className="dlp-relache-cross">✕</span> RELÂCHE
-                        </span>
-                      ) : isEnded ? (
-                        <span className="dlp-status-pill ended" style={{ fontSize: 11 }}>
-                          ✓ TERMINÉS
-                        </span>
-                      ) : (
-                        <span className="dlp-status-pill operating" style={{ fontSize: 11 }}>
-                          <span className="ma3-status-led led-live" /> EN COURS
-                        </span>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 
                   {!isRelache && show.times.length > 0 && (
-                    <div className="dlp-showtimes-row" style={{ marginTop: 2 }}>
-                      <span className="dlp-showtimes-label">Séances :</span>
-                      <div className="dlp-times-pills">
+                    <div className="dlp-showtimes-row is-calm">
+                      <div className="dlp-times-pills is-calm">
                         {show.times.map(t => {
                           const isNext = t === show.nextTime;
                           const [th, tm] = t.split(':').map(Number);
@@ -1291,7 +1289,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                           return (
                             <span
                               key={t}
-                              className={`dlp-time-badge ${isNext ? 'is-next' : ''} ${isPastTime && !isNext ? 'is-past' : ''}`}
+                              className={`dlp-time-badge is-calm ${isNext ? 'is-next' : ''} ${isPastTime && !isNext ? 'is-past' : ''}`}
                               title={isNext ? 'Prochaine séance' : isPastTime ? 'Séance passée' : undefined}
                             >
                               {isNext && <span className="dlp-next-star">▶</span>}
@@ -1304,8 +1302,8 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                   )}
 
                   {isRelache && (
-                    <div className="dlp-relache-note" style={{ fontSize: 13, marginTop: 2 }}>
-                      ⚠️ {show.relacheReason || 'Aucune séance programmée aujourd’hui (jour de relâche ou fermeture technique).'}
+                    <div className="dlp-relache-note is-calm">
+                      {show.relacheReason || 'Aucune séance programmée aujourd’hui (relâche ou fermeture technique).'}
                     </div>
                   )}
 

@@ -17502,3 +17502,554 @@ nav.seg button[aria-selected="true"] {
     padding: 32px 26px 28px;
   }
 }
+
+/* ==========================================================================
+   SHOWS & METEO CALM REDESIGN (Wind-first + Minimal Show Cards)
+   ========================================================================== */
+
+/* --- Wind-first Weather Hero --- */
+.dlp-weather-expanded-body.is-wind-first {
+  gap: 14px;
+  padding: 14px 16px 10px;
+}
+
+.dlp-weather-hero.is-wind-first {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.dlp-wind-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.dlp-wind-hero-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dlp-wind-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dlp-wind-hero-gust-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(38px, calc(46px * var(--ui-scale, 1)), 56px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  color: var(--fg);
+}
+
+.dlp-wind-hero-gust-val small {
+  font-family: var(--font-time);
+  font-size: clamp(14px, calc(16px * var(--ui-scale, 1)), 19px);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--fg-muted);
+}
+
+.dlp-wind-hero-gust-val.is-wind-moderate,
+.dlp-wind-hero-gust-val.is-wind-warning {
+  color: #fbbf24;
+}
+
+.dlp-wind-hero-gust-val.is-wind-critical {
+  color: #f87171;
+}
+
+:root[data-theme="light"] .dlp-wind-hero-gust-val.is-wind-moderate,
+:root[data-theme="light"] .dlp-wind-hero-gust-val.is-wind-warning {
+  color: #d97706;
+}
+
+:root[data-theme="light"] .dlp-wind-hero-gust-val.is-wind-critical {
+  color: #dc2626;
+}
+
+.dlp-margin-gauge.is-hero {
+  max-width: 260px;
+  height: 5px;
+  margin-top: 6px;
+}
+
+.dlp-wind-hero-primary .dlp-margin-caption {
+  font-family: var(--font-time);
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 13.5px);
+  margin-top: 5px;
+}
+
+.dlp-wind-hero-aside {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 28px;
+  padding-left: 24px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+:root[data-theme="light"] .dlp-wind-hero-aside {
+  border-left-color: #e2e8f0;
+}
+
+.dlp-wind-aside-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dlp-wind-aside-item.dlp-wind-metric-dir {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.dlp-wind-aside-item .dlp-wind-compass {
+  width: 38px;
+  height: 38px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.dlp-wind-aside-item.is-wind-warning .dlp-wind-compass {
+  color: #f59e0b;
+}
+
+.dlp-wind-aside-item.is-wind-critical .dlp-wind-compass {
+  color: #f87171;
+}
+
+:root[data-theme="light"] .dlp-wind-aside-item .dlp-wind-compass {
+  color: #0284c7;
+}
+
+.dlp-wind-aside-val {
+  font-family: var(--font-display);
+  font-size: clamp(22px, calc(26px * var(--ui-scale, 1)), 31px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dlp-wind-aside-val small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.dlp-wind-aside-dir {
+  font-family: var(--font-display);
+  font-size: clamp(16px, calc(18px * var(--ui-scale, 1)), 21px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+/* Secondary single-line weather strip */
+.dlp-weather-secondary-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: clamp(12.5px, calc(13.5px * var(--ui-scale, 1)), 15px);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+:root[data-theme="light"] .dlp-weather-secondary-strip {
+  border-top-color: #e2e8f0;
+  color: #475569;
+}
+
+.dlp-sec-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dlp-sec-item.is-strong {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.dlp-sec-label {
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.dlp-sec-item.is-muted {
+  color: var(--fg-dim);
+}
+
+.dlp-sec-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dlp-sec-dot {
+  opacity: 0.45;
+}
+
+/* Lighter sparkline & 30-min cards */
+.dlp-weather-expanded-body.is-wind-first .dlp-sparkline-box {
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  padding: 10px 0 4px;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-wind-first .dlp-sparkline-box {
+  border-top-color: #e2e8f0;
+}
+
+.dlp-weather-expanded-body.is-wind-first .dlp-hour-card {
+  border-right-color: rgba(255, 255, 255, 0.04) !important;
+  padding: 8px 6px !important;
+}
+
+:root[data-theme="light"] .dlp-weather-expanded-body.is-wind-first .dlp-hour-card {
+  border-right-color: #f1f5f9 !important;
+}
+
+.dlp-weather-expanded-body.is-wind-first .dlp-hour-gust {
+  font-size: clamp(11px, calc(12px * var(--ui-scale, 1)), 13.5px);
+  font-weight: 800;
+  background: transparent;
+  border-color: transparent;
+  padding: 1px 5px;
+}
+
+.dlp-weather-expanded-body.is-wind-first .dlp-hour-gust.is-wind-moderate,
+.dlp-weather-expanded-body.is-wind-first .dlp-hour-gust.is-wind-warning {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.dlp-weather-expanded-body.is-wind-first .dlp-hour-gust.is-wind-critical {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+}
+
+@media (max-width: 680px) {
+  .dlp-wind-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .dlp-margin-gauge.is-hero {
+    max-width: none;
+  }
+
+  .dlp-wind-hero-aside {
+    justify-content: space-between;
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    gap: 16px;
+  }
+
+  :root[data-theme="light"] .dlp-wind-hero-aside {
+    border-top-color: #e2e8f0;
+  }
+
+  .dlp-wind-hero-gust-val {
+    font-size: clamp(40px, 12vw, 50px);
+  }
+
+  .dlp-weather-secondary-strip {
+    font-size: 12.5px;
+    gap: 5px 6px;
+  }
+
+  .dlp-weather-secondary-strip .dlp-sec-city {
+    display: none;
+  }
+}
+
+/* --- Calm Inline Park Hours --- */
+.dlp-park-hours-bar.is-calm {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px !important;
+  padding: 8px 14px !important;
+  background: transparent;
+  border-color: transparent;
+  font-size: clamp(12px, calc(12.5px * var(--ui-scale, 1)), 14px);
+}
+
+.dlp-park-hours-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.dlp-park-hours-name {
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.dlp-park-hours-bar.is-calm .dlp-park-hours-val {
+  color: var(--fg);
+  font-weight: 700;
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+.dlp-park-hours-sep {
+  opacity: 0.4;
+}
+
+.dlp-park-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.dlp-park-dot.park-dlp {
+  background: #60a5fa;
+}
+
+.dlp-park-dot.park-wds {
+  background: #c084fc;
+}
+
+:root[data-theme="light"] .dlp-park-dot.park-dlp {
+  background: #2563eb;
+}
+
+:root[data-theme="light"] .dlp-park-dot.park-wds {
+  background: #7c3aed;
+}
+
+/* --- Minimal Calm Show Cards --- */
+.dlp-show-card.is-calm {
+  padding: 14px 16px !important;
+  gap: 9px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: rgba(17, 23, 36, 0.72);
+  box-shadow: none;
+}
+
+.dlp-show-card.is-calm:hover {
+  transform: none;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm {
+  background: #ffffff;
+  border-color: #e2e8f0 !important;
+  border-left-color: #e2e8f0 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm:hover {
+  border-color: #cbd5e1 !important;
+}
+
+.dlp-show-card.is-calm.is-relache {
+  background: rgba(239, 68, 68, 0.05);
+  border-color: rgba(239, 68, 68, 0.22) !important;
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm.is-relache {
+  background: #fef2f2;
+  border-color: #fecaca !important;
+}
+
+.dlp-show-card.is-calm.is-ended {
+  opacity: 0.68;
+}
+
+.dlp-show-card-header.is-calm {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dlp-show-title-col {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dlp-show-card.is-calm .dlp-show-name {
+  font-family: var(--font-display);
+  font-size: clamp(15.5px, calc(16px * var(--ui-scale, 1)), 19px);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+
+.dlp-show-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: clamp(12px, calc(12.5px * var(--ui-scale, 1)), 14px);
+  font-weight: 500;
+  color: var(--fg-muted);
+  line-height: 1.2;
+}
+
+.dlp-meta-sep {
+  opacity: 0.45;
+}
+
+.dlp-show-right-col {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.dlp-show-card.is-calm .dlp-next-countdown {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.30);
+  color: #fbbf24;
+  font-size: clamp(11.5px, calc(12px * var(--ui-scale, 1)), 13.5px);
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm .dlp-next-countdown {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.dlp-show-card.is-calm .dlp-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.dlp-showtimes-row.is-calm {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="light"] .dlp-showtimes-row.is-calm {
+  border-top-color: #f1f5f9;
+}
+
+.dlp-times-pills.is-calm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.dlp-time-badge.is-calm {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 3px 0 !important;
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  font-size: clamp(13.5px, calc(14px * var(--ui-scale, 1) * var(--ui-time-boost, 1)), 17px);
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.72);
+  border-radius: 8px;
+}
+
+:root[data-theme="light"] .dlp-time-badge.is-calm {
+  color: #334155;
+}
+
+.dlp-time-badge.is-calm.is-past {
+  color: var(--fg-dim);
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.dlp-time-badge.is-calm.is-next {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 1px solid rgba(245, 158, 11, 0.58) !important;
+  color: #fbbf24 !important;
+  font-weight: 800;
+  padding: 4px 10px !important;
+}
+
+:root[data-theme="light"] .dlp-time-badge.is-calm.is-next {
+  background: #fffbeb !important;
+  border-color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+.dlp-relache-note.is-calm {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  padding: 6px 0 0;
+  background: transparent;
+  border: none;
+}
+
+.dlp-show-card.is-calm .dlp-show-team-section {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm .dlp-show-team-section {
+  border-top-color: #f1f5f9;
+}
+
+.dlp-show-card.is-calm .dlp-show-team-toggle-pill {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--fg-muted);
+  font-size: 11.5px;
+}
+
+:root[data-theme="light"] .dlp-show-card.is-calm .dlp-show-team-toggle-pill {
+  border-color: #e2e8f0;
+  color: #475569;
+}
