@@ -740,10 +740,10 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                   href="https://open-meteo.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Open-Meteo (modèles Météo-France AROME / ECMWF)"
+                  title="Open-Meteo — modèle haute résolution Météo-France AROME 1,3 km"
                   style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, opacity: 0.85 }}
                 >
-                  Open-Meteo
+                  Météo-France AROME
                 </a>
                 {weather?.isOffline && (
                   <span style={{ color: 'var(--amber)', fontWeight: 700 }}>· Mode secours</span>
@@ -904,10 +904,20 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                     </span>
                     <span className="dlp-sec-dot" aria-hidden="true">·</span>
                     <span className="dlp-sec-item">{weather.tempMin}° / {weather.tempMax}°</span>
-                    {activeHour && activeHour.pop > 0 && (
+                    {activeHour && (activeHour.pop > 0 || (activeHour.precipMm ?? 0) > 0) && (
                       <>
                         <span className="dlp-sec-dot" aria-hidden="true">·</span>
-                        <span className="dlp-hour-pop" title="Risque de pluie">💧{activeHour.pop}%</span>
+                        <span className="dlp-hour-pop" title={activeHour.pop > 0 ? 'Risque de pluie' : 'Cumul de pluie prévu sur 30 min'}>
+                          💧{activeHour.pop > 0 ? `${activeHour.pop}%` : `${activeHour.precipMm} mm`}
+                        </span>
+                      </>
+                    )}
+                    {weather.sunset && (
+                      <>
+                        <span className="dlp-sec-dot" aria-hidden="true">·</span>
+                        <span className="dlp-sec-item is-muted" title="Coucher du soleil (heure locale)">
+                          🌇 {weather.sunset}
+                        </span>
                       </>
                     )}
                     <span className="dlp-sec-city">
@@ -963,9 +973,9 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                       <span className="dlp-hour-humidity" title="Humidité relative">
                         {hItem.humidity}% HR
                       </span>
-                      {hItem.pop > 0 && (
-                        <span className="dlp-hour-pop" title="Risque de pluie">
-                          💧{hItem.pop}%
+                      {(hItem.pop > 0 || (hItem.precipMm ?? 0) > 0) && (
+                        <span className="dlp-hour-pop" title={hItem.pop > 0 ? 'Risque de pluie' : 'Cumul de pluie prévu sur 30 min'}>
+                          💧{hItem.pop > 0 ? `${hItem.pop}%` : `${hItem.precipMm}mm`}
                         </span>
                       )}
                       <div className="dlp-hour-wind-block">
