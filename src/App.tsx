@@ -7607,9 +7607,6 @@ function PyroWreckOverlay({ onRepair }: { onRepair: () => void }) {
       <div className="pyro-wreck-card">
         <div className="pyro-wreck-emoji" aria-hidden="true">💥</div>
         <h3 id="pyro-wreck-title" className="pyro-wreck-title">Oups ! Surcharge pyrotechnique</h3>
-        <p className="pyro-wreck-desc">
-          Tu as mis trop de poudre sur le pupitre SFX… tout le décor s’est effondré ! (Tes plannings sont intacts.)
-        </p>
         <button
           type="button"
           className="pyro-repair-btn"
