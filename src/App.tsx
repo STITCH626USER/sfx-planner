@@ -2154,28 +2154,12 @@ export default function App() {
     fireworksResetTimerRef.current = window.setTimeout(() => {
       fireworksTapCountRef.current = 0;
       fireworksResetTimerRef.current = null;
-    }, 4000);
+    }, 5000);
 
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
 
-    if (count === 3) {
-      setPyroPhase('idle');
-      window.requestAnimationFrame(() => setPyroPhase('rumble'));
-      showToast({ tone: 'warn', message: '⚠️ Attention à la charge pyro…', durationMs: 1800 });
-      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 480);
-      pyroTimersRef.current.push(tid);
-      return;
-    }
-    if (count === 4) {
-      setPyroPhase('idle');
-      window.requestAnimationFrame(() => setPyroPhase('rumble'));
-      showToast({ tone: 'error', message: '💥 3… 2… 1… TROP TARD !', durationMs: 1800 });
-      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 520);
-      pyroTimersRef.current.push(tid);
-      return;
-    }
-    if (count >= 5) {
+    if (count >= 15) {
       clearPyroTimers();
       fireworksTapCountRef.current = 0;
       setFinaleTrigger(t => t + 1);
@@ -2284,7 +2268,6 @@ export default function App() {
       wreckedElsRef.current = [];
       fireworksTapCountRef.current = 0;
       setPyroPhase('idle');
-      showToast({ tone: 'success', message: '✨ Décor réparé ! On y va plus doux sur la pyro.', durationMs: 2600 });
     }, 660);
     pyroTimersRef.current.push(tid);
   }, [clearPyroTimers]);
