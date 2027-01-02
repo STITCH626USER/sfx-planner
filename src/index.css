@@ -18535,3 +18535,92 @@ nav.seg button[aria-selected="true"] {
 .pyro-repair-btn:active {
   transform: scale(0.96);
 }
+
+/* ==========================================================================
+   WIND PROVENANCE VS DIRECTION (clear origin vs "souffle vers")
+   ========================================================================== */
+.dlp-wind-dir-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dlp-wind-dir-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.dlp-wind-dir-tag {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+
+.dlp-wind-dir-origin {
+  font-family: var(--font-display);
+  font-size: clamp(14px, calc(15px * var(--ui-scale, 1)), 17px);
+  font-weight: 700;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dlp-wind-dir-origin small {
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  margin-left: 2px;
+}
+
+.dlp-wind-dir-target {
+  font-family: var(--font-display);
+  font-size: clamp(15px, calc(16px * var(--ui-scale, 1)), 18.5px);
+  font-weight: 800;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .dlp-wind-dir-target {
+  color: #0284c7;
+}
+
+.dlp-wind-dir-target.is-wind-warning {
+  color: #fbbf24;
+}
+
+:root[data-theme="light"] .dlp-wind-dir-target.is-wind-warning {
+  color: #d97706;
+}
+
+.dlp-wind-dir-target.is-wind-critical {
+  color: #f87171;
+}
+
+:root[data-theme="light"] .dlp-wind-dir-target.is-wind-critical {
+  color: #dc2626;
+}
+
+.dlp-hour-dir {
+  gap: 3px !important;
+  white-space: nowrap;
+}
+
+.dlp-hour-dir-from {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--fg-dim);
+}
+
+.dlp-hour-dir-to {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--fg);
+}

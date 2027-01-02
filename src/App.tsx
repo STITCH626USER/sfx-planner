@@ -808,10 +808,10 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                       if (target) target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                     }
                   }}
-                  title={`Pic de vent ${windPeakAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'} prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
+                  title={`Pic de vent ${windPeakAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'} prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}) · Provenance : ${windPeakAlert.direction} · Souffle vers : ${windPeakAlert.blowCardinal} — Cliquer pour inspecter`}
                 >
                   <span aria-hidden="true">⚠</span>
-                  <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel} ({windPeakAlert.direction})</span>
+                  <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel} (de {windPeakAlert.direction} → {windPeakAlert.blowCardinal})</span>
                 </button>
               </div>
             )}
@@ -824,7 +824,7 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                 <div
                   className={`dlp-weather-hero is-wind-first is-wind-${displayedSeverity}`}
                   data-testid="dlp-wind-panel"
-                  title={`Vent de ${displayedDir.fullLabel} (${displayedDir.deg}°) → souffle vers ${displayedDir.blowCardinal}`}
+                  title={`Provenance : ${displayedDir.fullLabel} (${displayedDir.deg}°) · Souffle vers : ${displayedDir.blowFullLabel} (sens de la flèche)`}
                 >
                   <div className="dlp-wind-hero-grid">
                     <div className="dlp-wind-hero-primary">
@@ -874,10 +874,19 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                             <path d="M20 9.5l4.8 14.5-4.8-3.2-4.8 3.2L20 9.5z" fill="currentColor" />
                           </g>
                         </svg>
-                        <div className="dlp-wind-dir-text">
-                          <span className="dlp-wind-label">Direction</span>
-                          <span className="dlp-wind-aside-dir">{displayedDir.cardinal} → {displayedDir.blowCardinal}</span>
-                          <span className="dlp-wind-sub">{displayedDir.deg}°</span>
+                        <div className="dlp-wind-dir-rows">
+                          <div className="dlp-wind-dir-row is-origin" title={`Vient de ${displayedDir.fullLabel} (${displayedDir.deg}°)`}>
+                            <span className="dlp-wind-dir-tag">Provenance</span>
+                            <span className="dlp-wind-dir-origin">
+                              {displayedDir.cardinal} <small>{displayedDir.deg}°</small>
+                            </span>
+                          </div>
+                          <div className="dlp-wind-dir-row is-target" title={`Souffle vers ${displayedDir.blowFullLabel} (sens de la flèche)`}>
+                            <span className="dlp-wind-dir-tag">Souffle vers</span>
+                            <span className={`dlp-wind-dir-target is-wind-${displayedSeverity}`}>
+                              → {displayedDir.blowCardinal}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -943,7 +952,7 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                       data-testid={`weather-hour-${hItem.timeStr.replace(':', '')}`}
                       aria-pressed={isSelected}
                       onClick={() => setSelectedHourStr(prev => (prev === hItem.timeStr ? null : hItem.timeStr))}
-                      title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Humidité ${hItem.humidity}% · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h (${hDir.fullLabel} ${hDir.deg}° → ${hDir.blowCardinal})`}
+                      title={`${hItem.timeStr} : ${hItem.weatherLabel}, ${hItem.temp}°C · Humidité ${hItem.humidity}% · Vent ${hItem.windSpeed} km/h, rafales ${hItem.windGusts} km/h · Provenance : ${hDir.fullLabel} (${hDir.deg}°) · Souffle vers : ${hDir.blowFullLabel}`}
                     >
                       <span className="dlp-hour-time">{hItem.timeStr}</span>
                       {hItem.isCurrentHour && <span className="dlp-hour-now-badge">Actuel</span>}
@@ -962,9 +971,10 @@ const DlpWeatherPanel = memo(function DlpWeatherPanel({
                       <div className="dlp-hour-wind-block">
                         <span className={`dlp-hour-wind is-wind-${hConstSev}`}>{hItem.windSpeed} km/h</span>
                         <span className={`dlp-hour-gust is-wind-${hSev}`}>Raf. {hItem.windGusts}</span>
-                        <span className="dlp-hour-dir">
+                        <span className="dlp-hour-dir" title={`Provenance : ${hDir.fullLabel} (${hDir.deg}°) · Souffle vers : ${hDir.blowFullLabel}`}>
+                          <span className="dlp-hour-dir-from">{hDir.cardinal}</span>
                           <WindArrowSvg blowDeg={hDir.blowDeg} size={10} />
-                          {hDir.cardinal}
+                          <span className="dlp-hour-dir-to">{hDir.blowCardinal}</span>
                         </span>
                       </div>
                     </button>
@@ -2876,10 +2886,10 @@ export default function App() {
                   className={`home-wind-alert-pill is-wind-${homeWindAlert.severity}`}
                   data-testid="landing-wind-alert-pill"
                   onClick={openWeatherPanel}
-                  title={`Alerte vent (${homeWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${homeWindAlert.peakKmh} km/h (${homeWindAlert.hourLabel}, ${homeWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+                  title={`Alerte vent (${homeWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${homeWindAlert.peakKmh} km/h (${homeWindAlert.hourLabel}) · Provenance : ${homeWindAlert.direction} · Souffle vers : ${homeWindAlert.blowCardinal} — Cliquer pour ouvrir Météo & Vent`}
                 >
                   <span aria-hidden="true">⚠</span>
-                  <span>Vent {homeWindAlert.peakKmh} km/h · {homeWindAlert.hourLabel} ({homeWindAlert.direction})</span>
+                  <span>Vent {homeWindAlert.peakKmh} km/h · {homeWindAlert.hourLabel} (de {homeWindAlert.direction} → {homeWindAlert.blowCardinal})</span>
                   <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
                 </button>
               </div>
@@ -3845,10 +3855,10 @@ const RecherchePanel = memo(function RecherchePanel({
             className={`home-wind-alert-pill is-wind-${windAlert.severity}`}
             data-testid="recherche-wind-alert-pill"
             onClick={onOpenWeather}
-            title={`Alerte vent (${windAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${windAlert.peakKmh} km/h (${windAlert.hourLabel}, ${windAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+            title={`Alerte vent (${windAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${windAlert.peakKmh} km/h (${windAlert.hourLabel}) · Provenance : ${windAlert.direction} · Souffle vers : ${windAlert.blowCardinal} — Cliquer pour ouvrir Météo & Vent`}
           >
             <span aria-hidden="true">⚠</span>
-            <span>Vent {windAlert.peakKmh} km/h · {windAlert.hourLabel} ({windAlert.direction})</span>
+            <span>Vent {windAlert.peakKmh} km/h · {windAlert.hourLabel} (de {windAlert.direction} → {windAlert.blowCardinal})</span>
             <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
           </button>
         </div>
@@ -6060,7 +6070,7 @@ const DailyPanel = memo(function DailyPanel({
                         className={`modern-wind-alert-pill is-wind-${dailyWindAlert.severity}`}
                         data-testid="daily-wind-alert-pill"
                         onClick={onOpenWeather}
-                        title={`Alerte vent (${dailyWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${dailyWindAlert.peakKmh} km/h (${dailyWindAlert.hourLabel}, ${dailyWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+                        title={`Alerte vent (${dailyWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${dailyWindAlert.peakKmh} km/h (${dailyWindAlert.hourLabel}) · Provenance : ${dailyWindAlert.direction} · Souffle vers : ${dailyWindAlert.blowCardinal} — Cliquer pour ouvrir Météo & Vent`}
                       >
                         <span aria-hidden="true">⚠</span>
                         <span>{dailyWindAlert.peakKmh} km/h · {dailyWindAlert.hourLabel}</span>

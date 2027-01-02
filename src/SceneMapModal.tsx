@@ -545,7 +545,7 @@ export function SceneMapModal({
           {weather && windDir && (
             <div
               className={`scene-map-wind-pill is-wind-${windSev}`}
-              title={`Vent de ${windDir.fullLabel} (${windDir.deg}°) → souffle vers ${windDir.blowCardinal}`}
+              title={`Provenance : ${windDir.fullLabel} (${windDir.deg}°) · Souffle vers : ${windDir.blowFullLabel} (sens de la flèche)`}
             >
               <svg
                 width="12"
@@ -558,7 +558,7 @@ export function SceneMapModal({
                 <path d="M12 3l6 15-6-3.5L6 18l6-15z" fill="currentColor" />
               </svg>
               <span>{weather.currentWind}/{weather.currentGusts} km/h</span>
-              <span className="scene-map-wind-dir">{windDir.cardinal} → {windDir.blowCardinal}</span>
+              <span className="scene-map-wind-dir">De {windDir.cardinal} → {windDir.blowCardinal}</span>
             </div>
           )}
         </div>

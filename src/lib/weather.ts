@@ -61,6 +61,7 @@ export function formatWindDirection(deg: number): {
   fullLabel: string;
   blowDeg: number;
   blowCardinal: string;
+  blowFullLabel: string;
 } {
   const norm = ((Math.round(deg) % 360) + 360) % 360;
   const idx = Math.round(norm / 22.5) % 16;
@@ -74,6 +75,7 @@ export function formatWindDirection(deg: number): {
     fullLabel: COMPASS_FULL[cardinal] || cardinal,
     blowDeg,
     blowCardinal,
+    blowFullLabel: COMPASS_FULL[blowCardinal] || blowCardinal,
   };
 }
 
@@ -91,7 +93,8 @@ export interface WindPeakAlert {
   peakKmh: number;
   timeStr: string;   // "15:00" or "" if live current is highest
   hourLabel: string; // "15h" or "Actuel"
-  direction: string; // e.g. "SO"
+  direction: string; // origin e.g. "SO"
+  blowCardinal: string; // target e.g. "NE"
   severity: 'warning' | 'critical';
 }
 
@@ -106,7 +109,7 @@ export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): Wind
   let bestPeak = Math.max(weather.currentWind, weather.currentGusts);
   let bestTimeStr = '';
   let bestHourLabel = 'Actuel';
-  let bestDir = weather.currentWindCardinal;
+  let bestDirDeg = weather.currentWindDir;
 
   for (const h of weather.hourly) {
     if (h.isPast) continue;
@@ -115,16 +118,18 @@ export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): Wind
       bestPeak = p;
       bestTimeStr = h.timeStr;
       bestHourLabel = formatSlotLabel(h.timeStr);
-      bestDir = h.windCardinal;
+      bestDirDeg = h.windDirection;
     }
   }
 
   if (bestPeak <= 45) return null;
+  const dirInfo = formatWindDirection(bestDirDeg);
   return {
     peakKmh: bestPeak,
     timeStr: bestTimeStr,
     hourLabel: bestHourLabel,
-    direction: bestDir,
+    direction: dirInfo.cardinal,
+    blowCardinal: dirInfo.blowCardinal,
     severity: bestPeak > 54 ? 'critical' : 'warning',
   };
 }
