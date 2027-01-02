@@ -18412,12 +18412,19 @@ nav.seg button[aria-selected="true"] {
 }
 
 .is-pyro-rumble {
-  animation: pyroRumble 0.42s ease-in-out both;
+  animation: pyroRumble 0.42s ease-in-out;
 }
 
 .is-pyro-wrecked {
   overflow-x: hidden !important;
-  animation: pyroBangShake 0.46s ease-out both;
+  animation: pyroBangShake 0.46s ease-out;
+}
+
+.is-pyro-wrecked .app-sidebar,
+.is-pyro-wrecked .app-main,
+.is-pyro-wrecked .dlp-view-card,
+.is-pyro-wrecked .main-content-panel {
+  overflow: visible !important;
 }
 
 .pyro-shockwave-flash {
@@ -18430,15 +18437,19 @@ nav.seg button[aria-selected="true"] {
 }
 
 .pyro-wrecked-el {
+  animation: none !important;
   transition:
-    transform 0.85s cubic-bezier(0.55, 0.06, 0.68, 0.19) var(--wreck-delay, 0ms),
+    transform 0.9s cubic-bezier(0.55, 0.04, 0.72, 0.2) var(--wreck-delay, 0ms),
     opacity 0.55s ease var(--wreck-delay, 0ms) !important;
-  transform: translate3d(var(--wreck-x, 0px), var(--wreck-y, 220px), 0) rotate(var(--wreck-rot, 14deg)) !important;
+  transform: translate3d(var(--wreck-x, 0px), var(--wreck-y, 260px), 0) rotate(var(--wreck-rot, 22deg)) !important;
   pointer-events: none !important;
   will-change: transform;
+  position: relative;
+  z-index: 20;
 }
 
 .pyro-restoring-el {
+  animation: none !important;
   transition: transform 0.62s cubic-bezier(0.22, 1.24, 0.36, 1) !important;
   transform: none !important;
 }

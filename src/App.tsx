@@ -2080,7 +2080,8 @@ export default function App() {
   const [finaleTrigger, setFinaleTrigger] = useState(0);
   const [pyroPhase, setPyroPhase] = useState<'idle' | 'rumble' | 'wrecked' | 'restoring'>('idle');
   const [pyroFlash, setPyroFlash] = useState(false);
-  const fireworksTapTimesRef = useRef<number[]>([]);
+  const fireworksTapCountRef = useRef(0);
+  const fireworksResetTimerRef = useRef<number | null>(null);
   const wreckedElsRef = useRef<HTMLElement[]>([]);
   const pyroTimersRef = useRef<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -2131,6 +2132,10 @@ export default function App() {
       window.clearTimeout(id);
     }
     pyroTimersRef.current = [];
+    if (fireworksResetTimerRef.current !== null) {
+      window.clearTimeout(fireworksResetTimerRef.current);
+      fireworksResetTimerRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -2141,16 +2146,20 @@ export default function App() {
     setFireworkTrigger(t => t + 1);
     if (pyroPhase === 'wrecked' || pyroPhase === 'restoring') return;
 
-    const now = Date.now();
-    const recent = fireworksTapTimesRef.current.filter(ts => now - ts < 6000);
-    recent.push(now);
-    fireworksTapTimesRef.current = recent;
-    const count = recent.length;
+    if (fireworksResetTimerRef.current !== null) {
+      window.clearTimeout(fireworksResetTimerRef.current);
+    }
+    const count = fireworksTapCountRef.current + 1;
+    fireworksTapCountRef.current = count;
+    fireworksResetTimerRef.current = window.setTimeout(() => {
+      fireworksTapCountRef.current = 0;
+      fireworksResetTimerRef.current = null;
+    }, 4000);
 
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
 
-    if (count === 4) {
+    if (count === 3) {
       setPyroPhase('idle');
       window.requestAnimationFrame(() => setPyroPhase('rumble'));
       showToast({ tone: 'warn', message: '⚠️ Attention à la charge pyro…', durationMs: 1800 });
@@ -2158,15 +2167,7 @@ export default function App() {
       pyroTimersRef.current.push(tid);
       return;
     }
-    if (count === 5) {
-      setPyroPhase('idle');
-      window.requestAnimationFrame(() => setPyroPhase('rumble'));
-      showToast({ tone: 'warn', message: '🔥 Surcharge sur le pupitre SFX !', durationMs: 1800 });
-      const tid = window.setTimeout(() => setPyroPhase(p => (p === 'rumble' ? 'idle' : p)), 520);
-      pyroTimersRef.current.push(tid);
-      return;
-    }
-    if (count === 6) {
+    if (count === 4) {
       setPyroPhase('idle');
       window.requestAnimationFrame(() => setPyroPhase('rumble'));
       showToast({ tone: 'error', message: '💥 3… 2… 1… TROP TARD !', durationMs: 1800 });
@@ -2174,9 +2175,9 @@ export default function App() {
       pyroTimersRef.current.push(tid);
       return;
     }
-    if (count >= 7) {
+    if (count >= 5) {
       clearPyroTimers();
-      fireworksTapTimesRef.current = [];
+      fireworksTapCountRef.current = 0;
       setFinaleTrigger(t => t + 1);
       setPyroFlash(true);
       const flashTid = window.setTimeout(() => setPyroFlash(false), 560);
@@ -2185,20 +2186,32 @@ export default function App() {
       const root = document.querySelector<HTMLElement>('[data-testid="app-root"]');
       const selector = [
         'header',
-        '.landing-split-copy',
+        '.landing-split-eyebrow',
+        '.landing-split-h1',
+        '.landing-split-lead',
+        '.landing-split-checks',
         '.landing-drop-frame',
         '.apple-legal-notice',
         '.home-wind-alert-wrap',
         '.sidebar-sources-block',
         '.sidebar-nav-block',
         '.sidebar-scenes-panel',
-        '.dlp-view-card',
-        '.dlp-show-card',
+        '.sidebar-footer-meta',
+        '.main-date-bar',
+        '.date-picker-wrapper',
         '.modern-daily-header',
-        '.scene-card',
-        '.timeline-card',
-        '.emp-card',
+        '.modern-daily-timeline',
+        '.modern-scene-card',
         '.search-wrap',
+        '.employee-hero-card',
+        '.employee-view-toggle-bar',
+        '.dlp-view-header-row',
+        '.dlp-weather-hero',
+        '.dlp-sparkline-box',
+        '.dlp-weather-scroll-container',
+        '.dlp-park-hours-bar',
+        '.dlp-filter-row',
+        '.dlp-show-card',
         '.card',
         '.app-footer-notice',
       ].join(', ');
@@ -2207,6 +2220,8 @@ export default function App() {
       if (root) {
         const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector));
         const seenSet = new Set(candidates);
+        const vh = window.innerHeight;
+        const maxScatterX = window.innerWidth < 640 ? 110 : 180;
         for (const el of candidates) {
           if (el.closest('.pyro-wreck-overlay') || el.closest('.pyro-shockwave-flash')) continue;
           let hasMatchedAncestor = false;
@@ -2221,15 +2236,22 @@ export default function App() {
           if (hasMatchedAncestor) continue;
           const rect = el.getBoundingClientRect();
           if (rect.width === 0 || rect.height === 0) continue;
+          if (rect.bottom < -40 || rect.top > vh + 220) continue;
 
-          const randX = Math.round((Math.random() - 0.5) * 90);
-          const randY = Math.round(130 + Math.random() * 240);
+          const floorY = Math.max(
+            180,
+            Math.min(
+              Math.round(vh * 0.92),
+              Math.round(vh - rect.top - Math.min(rect.height, 140) * 0.52 + (Math.random() - 0.35) * 90)
+            )
+          );
+          const randX = Math.round((Math.random() - 0.5) * maxScatterX);
           const sign = Math.random() < 0.5 ? -1 : 1;
-          const randRot = Math.round(sign * (9 + Math.random() * 26));
-          const randDelay = Math.round(Math.random() * 220);
+          const randRot = Math.round(sign * (15 + Math.random() * 34));
+          const randDelay = Math.round(Math.random() * 240);
 
           el.style.setProperty('--wreck-x', `${randX}px`);
-          el.style.setProperty('--wreck-y', `${randY}px`);
+          el.style.setProperty('--wreck-y', `${floorY}px`);
           el.style.setProperty('--wreck-rot', `${randRot}deg`);
           el.style.setProperty('--wreck-delay', `${randDelay}ms`);
           el.classList.remove('pyro-restoring-el');
@@ -2244,6 +2266,7 @@ export default function App() {
 
   const handleRepairPyro = useCallback(() => {
     clearPyroTimers();
+    fireworksTapCountRef.current = 0;
     const els = wreckedElsRef.current;
     for (const el of els) {
       el.classList.remove('pyro-wrecked-el');
@@ -2259,10 +2282,10 @@ export default function App() {
         el.style.removeProperty('--wreck-delay');
       }
       wreckedElsRef.current = [];
-      fireworksTapTimesRef.current = [];
+      fireworksTapCountRef.current = 0;
       setPyroPhase('idle');
       showToast({ tone: 'success', message: '✨ Décor réparé ! On y va plus doux sur la pyro.', durationMs: 2600 });
-    }, 640);
+    }, 660);
     pyroTimersRef.current.push(tid);
   }, [clearPyroTimers]);
 
