@@ -10,7 +10,7 @@ import {
 } from './lib/ergo';
 import { isTrainingScene, getSceneColor, timesMatch, prettyName, cleanSceneName, formatDisplaySceneName, splitPrettyName, cleanRoleLabel, getRoleBadgeStyle, repairCrossYearRecords, isCascadeMaintenanceShift, compareShiftTimes, getShiftLiveStatus, parseRange } from './lib/utils';
 import { fetchDlpShows, type DlpShow, type DlpParkHours } from './lib/dlpShows';
-import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary, type HourlyWeather } from './lib/weather';
+import { fetchDlpWeather, formatWindDirection, getDailyWindPeakAlert, getWindSeverity, type DailyWeatherSummary, type HourlyWeather, type WindPeakAlert } from './lib/weather';
 
 const EmployeeCalendarView = lazy(() =>
   import('./EmployeeCalendarView').then(m => ({ default: m.EmployeeCalendarView }))
@@ -919,7 +919,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                 {windPeakAlert && (
                   <button
                     type="button"
-                    className="dlp-wind-peak-pill is-wind-critical"
+                    className={`dlp-wind-peak-pill is-wind-${windPeakAlert.severity}`}
                     data-testid="dlp-wind-peak-pill"
                     onClick={() => {
                       if (weatherCollapsed) {
@@ -928,7 +928,7 @@ const DlpShowsPanel = memo(function DlpShowsPanel({
                       }
                       setSelectedHourStr(windPeakAlert.timeStr || null);
                     }}
-                    title={`Pic de vent > 54 km/h prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
+                    title={`Pic de vent ${windPeakAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'} prévu aujourd'hui : ${windPeakAlert.peakKmh} km/h (${windPeakAlert.hourLabel}, ${windPeakAlert.direction}) — Cliquer pour inspecter`}
                   >
                     <span aria-hidden="true">⚠</span>
                     <span>Pic {windPeakAlert.peakKmh} km/h · {windPeakAlert.hourLabel}</span>
@@ -1992,6 +1992,31 @@ export default function App() {
   const [homeSeq, setHomeSeq] = useState(0);
   const [readability, updateReadability, resetReadability] = useReadability();
   const [showReadability, setShowReadability] = useState(false);
+  const [homeWeather, setHomeWeather] = useState<DailyWeatherSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadHomeWeather = () => {
+      if (document.hidden) return;
+      fetchDlpWeather(false)
+        .then(data => {
+          if (active) setHomeWeather(data);
+        })
+        .catch(() => {});
+    };
+    loadHomeWeather();
+    document.addEventListener('visibilitychange', loadHomeWeather);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', loadHomeWeather);
+    };
+  }, []);
+
+  const homeWindAlert = useMemo(() => getDailyWindPeakAlert(homeWeather), [homeWeather]);
+  const openWeatherPanel = useCallback(() => {
+    try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
+    setTab('shows');
+  }, []);
 
   const sidebarDailyScenes = useMemo(() => {
     if (!dailyDate) return [];
@@ -2437,7 +2462,7 @@ export default function App() {
     );
   }
 
-  if (records.length === 0) {
+  if (records.length === 0 && tab !== 'shows') {
     return (
       <div className="apple-landing-wrapper" data-testid="app-root">
         {adminBypass && (
@@ -2486,6 +2511,22 @@ export default function App() {
           <div className="apple-hero-eyebrow">
             <span>✨ DÉPARTEMENT EFFETS SPÉCIAUX</span>
           </div>
+
+          {homeWindAlert && (
+            <div className="home-wind-alert-wrap">
+              <button
+                type="button"
+                className={`home-wind-alert-pill is-wind-${homeWindAlert.severity}`}
+                data-testid="landing-wind-alert-pill"
+                onClick={openWeatherPanel}
+                title={`Alerte vent (${homeWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${homeWindAlert.peakKmh} km/h (${homeWindAlert.hourLabel}, ${homeWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+              >
+                <span aria-hidden="true">⚠</span>
+                <span>Vent {homeWindAlert.peakKmh} km/h · {homeWindAlert.hourLabel} ({homeWindAlert.direction})</span>
+                <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
+              </button>
+            </div>
+          )}
 
           <h1 className="apple-hero-h1">
             Vos plannings d'équipe, <br />
@@ -2957,7 +2998,7 @@ export default function App() {
           ) : records.length === 0 ? (
             <EmptyAllPanel />
           ) : tab === 'recherche' ? (
-            <RecherchePanel records={records} activeDate={dailyDate} />
+            <RecherchePanel records={records} activeDate={dailyDate} windAlert={homeWindAlert} onOpenWeather={openWeatherPanel} />
           ) : (
             <DailyPanel
               records={records}
@@ -2965,10 +3006,7 @@ export default function App() {
               onDateChange={setDailyDate}
               jumpSceneReq={jumpSceneReq}
               homeSeq={homeSeq}
-              onOpenWeather={() => {
-                try { localStorage.setItem('sfx_dlp_weather_collapsed', 'false'); } catch {}
-                setTab('shows');
-              }}
+              onOpenWeather={openWeatherPanel}
             />
           )}
         </div>
@@ -3280,7 +3318,17 @@ function NoAutofillSearchBox({
   );
 }
 
-const RecherchePanel = memo(function RecherchePanel({ records, activeDate }: { records: PlanningRecord[]; activeDate?: string }) {
+const RecherchePanel = memo(function RecherchePanel({
+  records,
+  activeDate,
+  windAlert,
+  onOpenWeather,
+}: {
+  records: PlanningRecord[];
+  activeDate?: string;
+  windAlert?: WindPeakAlert | null;
+  onOpenWeather?: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -3374,6 +3422,21 @@ const RecherchePanel = memo(function RecherchePanel({ records, activeDate }: { r
 
   return (
     <div data-testid="panel-recherche" className={`recherche-panel-container ${query.trim() ? 'has-query' : ''}`}>
+      {windAlert && !query.trim() && (
+        <div className="home-wind-alert-wrap is-recherche">
+          <button
+            type="button"
+            className={`home-wind-alert-pill is-wind-${windAlert.severity}`}
+            data-testid="recherche-wind-alert-pill"
+            onClick={onOpenWeather}
+            title={`Alerte vent (${windAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${windAlert.peakKmh} km/h (${windAlert.hourLabel}, ${windAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+          >
+            <span aria-hidden="true">⚠</span>
+            <span>Vent {windAlert.peakKmh} km/h · {windAlert.hourLabel} ({windAlert.direction})</span>
+            <span className="home-wind-alert-cta" aria-hidden="true">Météo →</span>
+          </button>
+        </div>
+      )}
       <div className="search-wrap" role="search">
         <span className="search-icon"><IconSearch /></span>
         <NoAutofillSearchBox
@@ -5578,10 +5641,10 @@ const DailyPanel = memo(function DailyPanel({
                     {dailyWindAlert && (
                       <button
                         type="button"
-                        className="modern-wind-alert-pill is-wind-critical"
+                        className={`modern-wind-alert-pill is-wind-${dailyWindAlert.severity}`}
                         data-testid="daily-wind-alert-pill"
                         onClick={onOpenWeather}
-                        title={`Alerte vent fort (> 54 km/h) aujourd'hui : rafales jusqu'à ${dailyWindAlert.peakKmh} km/h (${dailyWindAlert.hourLabel}, ${dailyWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
+                        title={`Alerte vent (${dailyWindAlert.severity === 'critical' ? '> 54 km/h' : '> 45 km/h'}) aujourd'hui : rafales jusqu'à ${dailyWindAlert.peakKmh} km/h (${dailyWindAlert.hourLabel}, ${dailyWindAlert.direction}) — Cliquer pour ouvrir Météo & Vent`}
                       >
                         <span aria-hidden="true">⚠</span>
                         <span>{dailyWindAlert.peakKmh} km/h · {dailyWindAlert.hourLabel}</span>

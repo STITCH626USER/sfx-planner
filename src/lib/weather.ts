@@ -92,6 +92,7 @@ export interface WindPeakAlert {
   timeStr: string;   // "15:00" or "" if live current is highest
   hourLabel: string; // "15h" or "Actuel"
   direction: string; // e.g. "SO"
+  severity: 'warning' | 'critical';
 }
 
 function formatSlotLabel(timeStr: string): string {
@@ -118,12 +119,13 @@ export function getDailyWindPeakAlert(weather: DailyWeatherSummary | null): Wind
     }
   }
 
-  if (bestPeak <= 54) return null;
+  if (bestPeak <= 45) return null;
   return {
     peakKmh: bestPeak,
     timeStr: bestTimeStr,
     hourLabel: bestHourLabel,
     direction: bestDir,
+    severity: bestPeak > 54 ? 'critical' : 'warning',
   };
 }
 
