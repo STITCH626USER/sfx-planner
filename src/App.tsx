@@ -1,5 +1,5 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PlanningRecord } from './lib/parsePdf';
+import { parsePdfFile, type PlanningRecord } from './lib/parsePdf';
 import { exportEmployeeIcs } from './lib/exportIcs';
 import {
   showToast, useToasts, dismissToast, useMyProfile, setMyProfileGlobal, isSameEmployee,
@@ -2205,7 +2205,6 @@ export default function App() {
       const newSrcs: SourceFile[] = [];
       const existingFiles = new Set(sources.map(s => s.name));
       let duplicateCount = 0;
-      const { parsePdfFile } = await import('./lib/parsePdf');
       for (const f of list) {
         if (existingFiles.has(f.name)) {
           duplicateCount++;
@@ -2245,6 +2244,26 @@ export default function App() {
     } catch (e: unknown) {
       console.error(e);
       const raw = e instanceof Error ? e.message : String(e ?? 'inconnue');
+      const isChunkError = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(raw);
+      if (isChunkError) {
+        let shouldReload = false;
+        try {
+          const last = Number(sessionStorage.getItem('sfx_chunk_reload_ts') || '0');
+          if (Date.now() - last > 10000) {
+            sessionStorage.setItem('sfx_chunk_reload_ts', String(Date.now()));
+            shouldReload = true;
+          }
+        } catch {
+          shouldReload = false;
+        }
+        if (shouldReload) {
+          window.location.reload();
+          return;
+        }
+        setError('Nouvelle version disponible : actualisez la page pour importer le PDF.');
+        setErrorHint(null);
+        return;
+      }
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
       const isIOS = /iPad|iPhone|iPod/.test(ua);
       const inApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|Snapchat|Twitter|TikTok|GSA\/|OutlookMobile/i.test(ua)
